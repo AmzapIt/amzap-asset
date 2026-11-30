@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { readApiResponse } from "@/lib/client-api";
 import EmployeePicker from "@/app/components/EmployeePicker";
-import { formatEmployeeOptionLabel, orderEmployeesByCompany } from "@/lib/user-display";
+import { latestReturnDate } from "@/lib/issue-dates";
 
 const inputClass =
   "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
@@ -119,8 +119,8 @@ export default function AssignmentForm({
           type="date"
           name="date"
           min={currentId ? currentAssignedDate : undefined}
-          max={today}
-          defaultValue={today}
+          max={latestReturnDate(today, currentAssignedDate)}
+          defaultValue={latestReturnDate(today, currentAssignedDate)}
           className={inputClass}
         />
       </label>
@@ -171,31 +171,21 @@ export default function AssignmentForm({
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="block text-sm font-medium">
-            พนักงาน <span className="text-red-600">*</span>
-            <select
-              required
-              name="assignedTo"
-              value={issueEmployeeId}
-              onChange={(event) => {
-                const selectedId = event.target.value;
-                const user = activeUsers.find((item) => String(item.id) === selectedId);
-                setIssueEmployeeId(selectedId);
-                const userLocationId = user?.location_id == null ? "" : String(user.location_id);
-                setIssueLocationId(destinationLocations.some((location) => String(location.id) === userLocationId)
-                  ? userLocationId
-                  : "");
-              }}
-              className={inputClass}
-            >
-              <option value="">เลือกพนักงาน</option>
-              {orderEmployeesByCompany(activeUsers).map((user) => (
-                <option key={user.id} value={user.id}>
-                  {formatEmployeeOptionLabel(user, { showCode: false })}
-                </option>
-              ))}
-            </select>
-          </label>
+          <EmployeePicker
+            name="assignedTo"
+            label="พนักงาน"
+            users={activeUsers}
+            value={issueEmployeeId}
+            required
+            onChange={(selectedId) => {
+              const user = activeUsers.find((item) => String(item.id) === selectedId);
+              setIssueEmployeeId(selectedId);
+              const userLocationId = user?.location_id == null ? "" : String(user.location_id);
+              setIssueLocationId(destinationLocations.some((location) => String(location.id) === userLocationId)
+                ? userLocationId
+                : "");
+            }}
+          />
           <label className="block text-sm font-medium">
             Location ปลายทาง <span className="text-red-600">*</span>
             <select required name="locationId" className={inputClass} value={issueLocationId} onChange={(event) => setIssueLocationId(event.target.value)}>
