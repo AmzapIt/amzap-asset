@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import EmployeePicker from "@/app/components/EmployeePicker";
+import { latestReturnDate } from "@/lib/issue-dates";
 import { accessoryFetch, buttonClass, inputClass, primaryClass, stockLabel, todayBangkok } from "./accessory-ui";
 
 const titles = { receive:"รับ Accessories เข้าคลังกลาง",issue:"เบิก Accessories ให้พนักงาน",editStock:"แก้ไขข้อมูล Stock",disposeStock:"นำออกจากคลัง (ไม่ได้ให้พนักงาน)",edit:"แก้ไขรายการที่ถืออยู่",return:"คืน Accessories เข้าคลัง",transfer:"โอน Accessories ให้พนักงานอื่น",dispose:"ตัดออกจากรายการที่พนักงานถืออยู่" };
@@ -19,7 +20,7 @@ export default function AccessoryActionForm({ className = "rounded-2xl border bo
     accessory_type_id:String(stock?.accessory_type_id || ""),
     brand:stock?.brand || "",model:stock?.model || "",serial_number:stock?.serial_number || "",
     quantity:String(["return","transfer","dispose","edit"].includes(mode) ? holding?.remaining_quantity || 1 : 1),
-    issued_date:holding?.issued_date || todayBangkok(),event_date:todayBangkok(),
+    issued_date:holding?.issued_date || todayBangkok(),event_date:latestReturnDate(todayBangkok(),holding?.issued_date),
     to_user_id:"",notes:mode==="edit" ? holding?.notes || "" : "",
     reason:mode==="return" ? (offboardingActive ? "พนักงานลาออก" : "คืนเข้าคลัง") : mode==="transfer" ? "โอนให้พนักงานอื่น" : "",
     disposal_reason:"เสีย",disposal_detail:"",
@@ -96,8 +97,8 @@ export default function AccessoryActionForm({ className = "rounded-2xl border bo
         </>}
         {(mode==="transfer" || (mode==="issue" && !userId)) && <EmployeePicker name="to_user_id" label={mode==="transfer"?"พนักงานผู้รับโอน":"พนักงานผู้รับ"} users={users.filter(u=>String(u.id)!==String(userId))} value={form.to_user_id} onChange={(id)=>setForm(previous=>({...previous,to_user_id:id}))} required />}
         {hasQuantity && <Field label={mode==="edit" ? "จำนวนที่ถืออยู่หลังแก้ไข *" : isStockWithdrawal ? "จำนวนที่นำออก *" : "จำนวน *"} hint={["return","transfer","dispose"].includes(mode)?`ถืออยู่ ${holding.remaining_quantity} ชิ้น เลือกทำบางส่วนหรือทั้งหมดได้`:isStockWithdrawal?`มีใน Stock ${selectedStock.available_quantity} ชิ้น`:undefined}><input type="number" name="quantity" min="1" max={metadata && form.serial_number ? 1 : Math.min(100000,maxQuantity)} step="1" value={form.quantity} onChange={change} required className={inputClass} /></Field>}
-        {(mode==="issue" || mode==="edit") && <Field label="วันที่เบิก *"><input type="date" name="issued_date" value={form.issued_date} onChange={change} max={todayBangkok()} required className={inputClass} /></Field>}
-        {mode!=="issue" && <Field label={mode==="edit"?"วันที่แก้ไข *":isStockWithdrawal?"วันที่นำออก *":"วันที่ดำเนินการ *"}><input type="date" name="event_date" value={form.event_date} onChange={change} min={holding?.issued_date} max={todayBangkok()} required className={inputClass} /></Field>}
+        {(mode==="issue" || mode==="edit") && <Field label="วันที่เบิก *"><input type="date" name="issued_date" value={form.issued_date} onChange={change} max={latestReturnDate(todayBangkok(),holding?.issued_date)} required className={inputClass} /></Field>}
+        {mode!=="issue" && <Field label={mode==="edit"?"วันที่แก้ไข *":isStockWithdrawal?"วันที่นำออก *":"วันที่ดำเนินการ *"}><input type="date" name="event_date" value={form.event_date} onChange={change} min={holding?.issued_date} max={["return","edit"].includes(mode) ? latestReturnDate(todayBangkok(),holding?.issued_date) : todayBangkok()} required className={inputClass} /></Field>}
         {mode==="dispose" ? <>
           <Field label="เหตุผลตัดออก *"><select name="disposal_reason" value={form.disposal_reason} onChange={change} className={inputClass}>{["เสีย","สูญหาย","หมดอายุ/เสื่อมสภาพ","อื่นๆ"].map(value=><option key={value}>{value}</option>)}</select></Field>
           <Field label={form.disposal_reason==="อื่นๆ"?"รายละเอียดเหตุผล *":"รายละเอียดเหตุผล"}><input name="disposal_detail" value={form.disposal_detail} onChange={change} maxLength={450} required={form.disposal_reason==="อื่นๆ"} className={inputClass} /></Field>

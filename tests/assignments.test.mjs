@@ -161,9 +161,30 @@ test("stale return and future date are rejected", async () => {
     changeAssignment("1", { ...returned, expectedAssignmentId: "11" }, "7", stale),
     (error) => error instanceof AssignmentError && error.status === 409,
   );
-  const future = createPool();
+  const future = createPool({ status: "In Use", locationId: "4", current });
   await assert.rejects(
-    changeAssignment("1", { ...assignment, date: "2026-10-02" }, "7", future),
+    changeAssignment("1", { ...returned, date: "2026-10-02" }, "7", future),
+    (error) => error instanceof AssignmentError && error.message.includes("Future"),
+  );
+});
+
+test("issue may be dated up to 30 days ahead but not further", async () => {
+  await changeAssignment("1", { ...assignment, date: "2026-10-31" }, "7", createPool());
+  await assert.rejects(
+    changeAssignment("1", { ...assignment, date: "2026-11-01" }, "7", createPool()),
+    (error) => error instanceof AssignmentError && error.message.includes("30"),
+  );
+});
+
+test("an issue not yet handed over can be returned on its handover date only", async () => {
+  const ahead = { ...current, assigned_date: "2026-10-05" };
+  await changeAssignment("1", { ...returned, date: "2026-10-05" }, "7", createPool({ status: "In Use", locationId: "4", current: ahead }));
+  await assert.rejects(
+    changeAssignment("1", { ...returned, date: "2026-10-01" }, "7", createPool({ status: "In Use", locationId: "4", current: ahead })),
+    (error) => error instanceof AssignmentError && error.message.includes("precede"),
+  );
+  await assert.rejects(
+    changeAssignment("1", { ...returned, date: "2026-10-06" }, "7", createPool({ status: "In Use", locationId: "4", current: ahead })),
     (error) => error instanceof AssignmentError && error.message.includes("Future"),
   );
 });

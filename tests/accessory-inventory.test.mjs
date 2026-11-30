@@ -3,6 +3,7 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { AccessoryError,accessoryId,accessoryQuantity,accessoryText,accessoryDate,receiveAccessories,issueAccessories,changeAccessoryHolding,disposeStock } from "../lib/accessory-inventory.js";
 import { accessoryMovementFilters,getAccessoryMovements } from "../lib/accessory-read.js";
+import { addDays,latestIssueDate,latestReturnDate } from "../lib/issue-dates.js";
 
 test("accessory quantities and IDs reject coercion, decimals, unsafe and out-of-range values",()=>{
   for (const bad of [0,-1,1.1,100001,"1e2","01","",null,{},[1],true]) assert.throws(()=>accessoryQuantity(bad),AccessoryError);
@@ -15,6 +16,14 @@ test("dates reject invalid calendars and future events; text requires an explici
   assert.equal(accessoryDate("2024-02-29"),"2024-02-29");
   assert.match(accessoryDate(),/^\d{4}-\d{2}-\d{2}$/);
   for (const bad of ["2025-02-29","2024-13-01","9999-01-01","0000-01-01","01/01/2024",123]) assert.throws(()=>accessoryDate(bad),AccessoryError);
+  // เบิกล่วงหน้าได้เมื่อส่งวันที่ล่าสุดที่ยอมรับ · ค่าเริ่มต้นยังห้ามวันอนาคต
+  const today=accessoryDate();
+  const ahead=latestIssueDate(today);
+  assert.throws(()=>accessoryDate(addDays(today,1)),AccessoryError);
+  assert.equal(accessoryDate(ahead,ahead),ahead);
+  assert.throws(()=>accessoryDate(addDays(ahead,1),ahead),AccessoryError);
+  assert.equal(latestReturnDate(today,addDays(today,3)),addDays(today,3));
+  assert.equal(latestReturnDate(today,addDays(today,-3)),today);
   assert.throws(()=>accessoryText("  ","เหตุผล",500,true),AccessoryError);
   assert.throws(()=>accessoryText("a".repeat(501),"เหตุผล",500,true),AccessoryError);
   assert.equal(accessoryText("  เสีย  ","เหตุผล",500,true),"เสีย");
