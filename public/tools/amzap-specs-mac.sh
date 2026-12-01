@@ -106,13 +106,26 @@ echo "Copied to clipboard."
 file_base=$(printf '%s' "$serial" | sed 's/[^A-Za-z0-9_-]/_/g')
 [ -z "$file_base" ] && file_base="NO-SERIAL-$(printf '%s' "$host" | sed 's/[^A-Za-z0-9_-]/_/g')"
 script_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+# Returns success only if the file was written (braces keep the shell's own error quiet)
+save_json() { mkdir -p "$1" 2>/dev/null && { printf '%s' "$json" > "$1/$file_base.json"; } 2>/dev/null; }
 folder="${script_dir:-$HOME}/specs"
-if mkdir -p "$folder" 2>/dev/null && printf '%s' "$json" > "$folder/$file_base.json" 2>/dev/null; then
+if save_json "$folder"; then
   echo "Saved file: $folder/$file_base.json"
-  [ -z "$serial" ] && echo "No serial number was found, so this file cannot be matched on the import page."
 else
-  echo "Could not save the file next to the script."
+  # Common cause: the USB drive is NTFS (Windows format), which macOS can read but not write
+  echo "Could not save next to the script: $folder is read-only."
+  case "$script_dir" in
+    /Volumes/*) echo "This USB drive is probably NTFS. Reformat it as exFAT so both Windows and Mac can write to it." ;;
+  esac
+  folder="$HOME/Desktop/specs"
+  if save_json "$folder"; then
+    echo "Saved to the Desktop instead: $folder/$file_base.json"
+    echo "Copy this file to the IT computer to import it."
+  else
+    echo "Could not save the file on the Desktop either. Use \"Paste from script\" instead."
+  fi
 fi
+[ -z "$serial" ] && echo "No serial number was found, so this file cannot be matched on the import page."
 echo ""
 echo "Next: import the specs folder on the IT computer,"
 echo "or open this asset's edit page here and click \"Paste from script\"."
