@@ -1,6 +1,8 @@
 import { validateAssetLookups } from "@/lib/master-data";
 import { getDbPool, query } from "@/lib/db";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
+import { changedFields } from "@/lib/activity-log";
 import { auth } from "@/auth";
 import { parseAssetDisposalReason, recordAssetEdit } from "@/lib/asset-history";
 import { getItStockLocation } from "@/lib/it-stock";
@@ -407,6 +409,11 @@ export async function PATCH(request, { params }) {
       await saveAssetAdditional(client, id, additional, String(session.user.id));
       await recordAssetEdit(client, id, String(session.user.id), existing, result.rows[0], eventReason);
       await client.query("COMMIT");
+      const changed = changedFields(existing, result.rows[0]);
+      await logAction({ category: "asset",
+        action: result.rows[0].status === "Disposed" && existing.status !== "Disposed" ? "ตัดจำหน่าย Asset" : "แก้ไข Asset",
+        assetId: id, detail: [eventReason, changed.length ? `แก้ ${changed.join(", ")}` : "แก้ข้อมูลเพิ่มเติม"].filter(Boolean).join(" · "),
+        accountId: String(session.user.id) });
 
     // ==================================================
     // ส่ง Asset ที่ Update แล้วกลับไป

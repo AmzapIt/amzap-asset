@@ -1,6 +1,7 @@
 import { validateAssetLookups } from "@/lib/master-data";
 import { getDbPool, query } from "@/lib/db";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { getItStockLocation } from "@/lib/it-stock";
 import { parseSubtypeId, validateAssetSubtype } from "@/lib/asset-subtypes";
@@ -318,6 +319,8 @@ export async function POST(request) {
         [result.rows[0].id, "รับเครื่องใหม่เข้าคลัง IT", String(session.user.id)],
       );
       await client.query("COMMIT");
+      await logAction({ category: "asset", action: "เพิ่ม Asset ใหม่เข้าคลัง IT", assetId: result.rows[0].id,
+        detail: result.rows[0].asset_name, accountId: String(session.user.id) });
 
     // 6. PostgreSQL INSERT สำเร็จ
     // RETURNING จะส่งข้อมูล Asset ที่เพิ่งสร้างกลับมา

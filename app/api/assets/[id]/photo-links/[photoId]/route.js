@@ -1,4 +1,5 @@
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { getDbPool } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -47,6 +48,7 @@ export async function DELETE(request, { params }) {
     );
     await client.query("COMMIT");
     // Only the database link is removed. Drive/local files are intentionally retained.
+    await logAction({ category: "asset", action: "ลบรูป Asset", assetId: id });
     return Response.json({ success: true });
   } catch (error) {
     await client.query("ROLLBACK");

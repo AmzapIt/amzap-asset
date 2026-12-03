@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { dismissLegacyOffboardingItem, OffboardingError } from "@/lib/offboarding";
 
 export const runtime = "nodejs";
@@ -17,6 +18,8 @@ export async function PATCH(request, { params }) {
       body?.reason,
       String(session.user.id),
     );
+    await logAction({ category: "employee", action: "ตรวจรายการคืนของ (ข้อมูลเก่า)", employeeId: id, detail: body?.reason,
+      accountId: String(session.user.id) });
     return Response.json({ success: true, item });
   } catch (error) {
     if (error instanceof OffboardingError) {

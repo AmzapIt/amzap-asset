@@ -1,4 +1,5 @@
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { getDbPool, query } from "@/lib/db";
 import { shouldMakePrimaryPhoto } from "@/lib/asset-photo-links";
@@ -181,6 +182,8 @@ export async function POST(request, { params }) {
       );
 
       await client.query("COMMIT");
+      await logAction({ category: "asset", action: "เพิ่มรูป Asset", assetId: id, detail: documentResult.rows[0]?.file_name,
+        accountId: String(session.user.id) });
 
       return Response.json(
         { success: true, photo: documentResult.rows[0] },

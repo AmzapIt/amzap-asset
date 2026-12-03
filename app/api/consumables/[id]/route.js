@@ -3,5 +3,7 @@ import { updateConsumable } from '@/lib/consumable-inventory';
 
 export const runtime = 'nodejs';
 export async function PATCH(request, { params }) {
-  return inventoryApi(true, async account => ({ result: await updateConsumable((await params).id, await request.json(), account.id) }));
+  const { id } = await params;
+  return inventoryApi(true, async account => ({ result: await updateConsumable(id, await request.json(), account.id) }),
+    () => ({ category: 'consumable', action: 'แก้ไข Consumables', consumableId: id }));
 }

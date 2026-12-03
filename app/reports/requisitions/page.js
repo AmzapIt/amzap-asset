@@ -5,6 +5,7 @@ import { formatUserDisplayName } from '@/lib/user-display';
 import ReportsShell, { ReportLoadError } from '../ReportsShell';
 import RequisitionForm from './RequisitionForm';
 import { getItSignerName } from '@/lib/document-settings';
+import { requisitionNumber } from '@/lib/document-numbers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,7 +51,7 @@ export default async function RequisitionsPage({ searchParams }) {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50"><tr>{['เลขที่ใบขอเบิก', 'วันที่ขอ', 'พนักงาน', 'ประเภท', 'อุปกรณ์', 'เอกสาร'].map((label) => <th key={label} className="whitespace-nowrap p-3">{label}</th>)}</tr></thead>
             <tbody>{history.rows.map((row) => <tr key={row.id} className="border-t border-slate-100">
-              <td className="whitespace-nowrap p-3 font-medium">REQ-{row.id.padStart(6, '0')}</td>
+              <td className="whitespace-nowrap p-3 font-medium">{requisitionNumber(row)}</td>
               <td className="whitespace-nowrap p-3">{row.requested_date.split('-').reverse().join('/')}</td>
               <td className="p-3"><p>{formatUserDisplayName(row.employee_snapshot)}</p><p className="text-xs text-slate-500">{row.employee_snapshot.employee_code || '—'} · {row.employee_snapshot.department_name || '—'}</p></td>
               <td className="whitespace-nowrap p-3">{row.request_kind === 'replacement' ? 'เปลี่ยนทดแทน / คืน' : 'ขอเพิ่ม'}</td>

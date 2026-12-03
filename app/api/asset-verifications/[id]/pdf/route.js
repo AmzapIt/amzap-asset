@@ -3,9 +3,12 @@ import { AssetWorkflowError } from '@/lib/asset-scan';
 import { getVerificationPrintBatch, prepareVerificationPrintBatch } from '@/lib/asset-verifications';
 import { assetVerificationBatchPdf } from '@/lib/export-files';
 import { getItSignerName } from '@/lib/document-settings';
+import { logActivity } from '@/lib/activity-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const roundRef = (round) => `AV ${round.year}-${String(round.round_no).padStart(2, '0')}`;
 
 function pdfResponse(round, buffer) {
   const roundLabel = `${round.year}-${String(round.round_no).padStart(2, '0')}`;
@@ -34,15 +37,20 @@ export async function POST(request, { params }) {
     if (!account.canWrite) throw new AssetWorkflowError('บัญชีนี้ดูข้อมูลได้อย่างเดียว', 403);
     const { round, records } = await prepareVerificationPrintBatch(
       (await params).id, await request.json(), account.id);
-    return pdfResponse(round, await assetVerificationBatchPdf(records, await getItSignerName()));
+    const response = pdfResponse(round, await assetVerificationBatchPdf(records, await getItSignerName()));
+    await logActivity({ category: 'document', action: 'พิมพ์ใบตรวจยืนยันทรัพย์สิน (ทั้งรอบ)', ref: roundRef(round),
+      href: '/reports/verifications', detail: `${records.length} ใบ`, accountId: account.id });
+    return response;
   } catch (error) { return pdfError(error); }
 }
 
 export async function GET(_request, { params }) {
   try {
-    await workflowAccount();
+    const account = await workflowAccount();
     const { round, records } = await getVerificationPrintBatch((await params).id);
     const buffer = await assetVerificationBatchPdf(records, await getItSignerName());
+    await logActivity({ category: 'document', action: 'พิมพ์ซ้ำใบตรวจยืนยันทรัพย์สิน (ทั้งรอบ)', ref: roundRef(round), dedupe: true,
+      href: '/reports/verifications', detail: `${records.length} ใบ`, accountId: account.id });
     return pdfResponse(round, buffer);
   } catch (error) { return pdfError(error); }
 }

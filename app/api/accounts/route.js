@@ -1,4 +1,5 @@
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import {
   AccountError,
   createAccount,
@@ -18,6 +19,8 @@ export async function POST(request) {
 
     // createAccount deliberately returns only safe account fields.
     // password and password_hash must never be sent back to the browser.
+    await logAction({ category: "account", action: "สร้างบัญชีผู้ใช้", ref: account?.username || account?.email || account?.display_name,
+      href: "/accounts", detail: account?.role });
     return Response.json({ success: true, account }, { status: 201 });
   } catch (error) {
     if (error instanceof AccountError) {

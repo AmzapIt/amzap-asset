@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import {
   AccountError,
   updateAccount,
@@ -18,11 +19,15 @@ export async function PATCH(request, { params }) {
   try {
     const session = await auth();
     const { id } = await params;
+    const body = await request.json();
     const account = await updateAccount(
       id,
-      await request.json(),
+      body,
       String(session.user.id),
     );
+    await logAction({ category: "account", action: "แก้ไขบัญชีผู้ใช้", ref: account?.username || account?.email || account?.display_name,
+      href: "/accounts", accountId: String(session.user.id),
+      detail: Object.keys(body ?? {}).filter((key) => !/password/i.test(key)).join(", ") });
 
     return Response.json({ success: true, account });
   } catch (error) {

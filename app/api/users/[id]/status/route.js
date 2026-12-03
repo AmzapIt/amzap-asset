@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 
 export const runtime = "nodejs";
 
@@ -117,6 +118,7 @@ export async function PATCH(request, { params }) {
     // =====================================================
     // สำเร็จ
     // =====================================================
+    await logAction({ category: "employee", action: isActive ? "เปิดใช้งานพนักงาน" : "ปิดใช้งานพนักงาน", employeeId: id });
     return Response.json({
       success: true,
       user: result.rows[0],

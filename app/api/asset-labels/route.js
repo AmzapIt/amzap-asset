@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { getDbPool } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -32,6 +33,7 @@ export async function POST(request) {
   const sortedIds = [...ids].sort((a, b) => BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0);
   const session = await auth();
   const client = await getDbPool().connect();
+  let printedCodes = null;
   try {
     await client.query("BEGIN");
     const batch = await client.query(
@@ -78,6 +80,7 @@ export async function POST(request) {
           return Response.json({ error: "Asset บางรายการมีประวัติพิมพ์แล้ว กรุณาโหลดหน้าใหม่" }, { status: 409 });
         }
       }
+      printedCodes = assetRows.map((asset) => asset.asset_code);
       await client.query(
         `INSERT INTO public.asset_label_prints (batch_id, asset_id, asset_code)
          SELECT $1, asset.id, asset.asset_code
@@ -100,6 +103,11 @@ export async function POST(request) {
       [sortedIds],
     );
     await client.query("COMMIT");
+    if (printedCodes) {
+      await logAction({ category: "label", action: source === "existing" ? "ยืนยันว่าติดสติ๊กเกอร์แล้ว" : "พิมพ์สติ๊กเกอร์",
+        ref: `${printedCodes.length} ดวง`, assetId: printedCodes.length === 1 ? sortedIds[0] : null,
+        detail: printedCodes.join(", "), accountId: String(session.user.id) });
+    }
     return Response.json({ success: true, assets: result.rows });
   } catch (error) {
     await client.query("ROLLBACK");

@@ -1,4 +1,5 @@
 import { auth, unstable_update } from "@/auth";
+import { logAction } from "@/lib/log-action";
 import {
   AccountError,
   changeOwnPassword,
@@ -28,6 +29,7 @@ export async function POST(request) {
     // Refresh the signed JWT from database state. The jwt callback ignores
     // client values, so callers cannot clear the restriction themselves.
     await unstable_update({});
+    await logAction({ category: "account", action: "เปลี่ยนรหัสผ่านตัวเอง", accountId: String(session.user.id) });
 
     return Response.json({ success: true });
   } catch (error) {

@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { DocumentSettingsError, saveItSignerName } from "@/lib/document-settings";
 
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export async function PUT(request) {
     const body = JSON.parse(raw);
     const session = await auth();
     const itSignerName = await saveItSignerName(body?.itSignerName, String(session.user.id));
+    await logAction({ category: "settings", action: "เปลี่ยนชื่อผู้เซ็นฝั่ง IT", detail: itSignerName, accountId: String(session.user.id) });
     return Response.json({ success: true, itSignerName });
   } catch (error) {
     if (error instanceof DocumentSettingsError) return Response.json({ error: error.message }, { status: error.status });

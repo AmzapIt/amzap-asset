@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import {
   closeOffboarding,
   OffboardingError,
@@ -23,6 +24,7 @@ export async function POST(request, { params }) {
     const { id } = await params;
     const session = await auth();
     const offboarding = await startOffboarding(id, String(session.user.id));
+    await logAction({ category: "employee", action: "เริ่มขั้นตอนลาออก", employeeId: id, accountId: String(session.user.id) });
     return Response.json({ success: true, offboarding });
   } catch (error) {
     return respond(error);
@@ -36,6 +38,7 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
     const session = await auth();
     const offboarding = await closeOffboarding(id, String(session.user.id));
+    await logAction({ category: "employee", action: "ปิดเคสลาออก", employeeId: id, accountId: String(session.user.id) });
     return Response.json({ success: true, offboarding });
   } catch (error) {
     return respond(error);

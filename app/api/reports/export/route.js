@@ -2,6 +2,11 @@ import { getCurrentAccessories,getReportAssets,getRecipient } from "@/lib/asset-
 import { assetWorkbook,assetPdf,handoverPdf } from "@/lib/export-files";
 import { handoverFilename } from "@/lib/export-filename";
 import { canSelectHandoverRecipient, findHandoverConflict } from "@/lib/report-validation";
+import { auth } from "@/auth";
+import { getDbPool } from "@/lib/db";
+import { issueNumberedDocument } from "@/lib/document-numbers";
+import { logActivity } from "@/lib/activity-log";
+import { formatUserDisplayName } from "@/lib/user-display";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
@@ -27,7 +32,8 @@ export async function POST(request) {
   const form={};
   if(body.format==="handover") {
     if(!validId(body.recipientId))return Response.json({error:"กรุณาเลือกพนักงานผู้รับมอบ"},{status:400});
-    for(const [key,max] of Object.entries({documentNo:60,date:10,kind:40,location:100,purpose:150,startDate:10,notes:350,deliveredBy:100,approvedBy:100,itNotes:350})){
+    // เลขที่เอกสารออกโดยระบบ (HO-ปี-ลำดับ) ไม่รับจาก browser
+    for(const [key,max] of Object.entries({date:10,kind:40,location:100,purpose:150,startDate:10,notes:350,deliveredBy:100,approvedBy:100,itNotes:350})){
       const v=body.form?.[key]??"";
       if(typeof v!=="string"||v.length>max)return Response.json({error:`ข้อมูล ${key} ยาวเกินกำหนด`},{status:400});
       form[key]=v.trim();
@@ -39,8 +45,10 @@ export async function POST(request) {
     // หากบาง Asset ถูกลบหลังโหลดหน้า ให้แจ้ง 404 ไม่ส่งรายงานที่ข้อมูลหายเงียบ ๆ
     const rows=await getReportAssets(body.ids);
     if(rows.length!==body.ids.length)return Response.json({error:"บางรายการไม่พบในระบบ กรุณาโหลดหน้าใหม่"},{status:404});
+    const accountId=(await auth())?.user?.id ?? null;
     let buffer;
     let filename;
+    let documentNo="";
     if(body.format==="handover"){
       const recipient=await getRecipient(body.recipientId);
       if(!recipient)return Response.json({error:"ไม่พบพนักงาน"},{status:404});
@@ -71,15 +79,24 @@ export async function POST(request) {
       // จึงไม่มีข้อมูล Accessory จาก Browser ปะปนในเอกสาร
       const accessories=await getCurrentAccessories(body.recipientId);
       if(!rows.length&&!accessories.length)return Response.json({error:"พนักงานไม่มี Asset หรือ Accessory สำหรับสร้างเอกสาร"},{status:400});
-      buffer=await handoverPdf(rows,recipient,form,accessories);
-      filename=handoverFilename(recipient);
+      // ออกเลข HO บันทึก log และสร้าง PDF ใน transaction เดียว สร้างไม่สำเร็จ = ไม่เสียเลข
+      const issued=await issueNumberedDocument(getDbPool(),"HO",{
+        userId:body.recipientId,userName:formatUserDisplayName(recipient),assets:rows,accountId,
+        details:{kind:form.kind,accessories:accessories.length},
+      },documentNo=>handoverPdf(rows,recipient,{...form,documentNo},accessories));
+      buffer=issued.result;
+      documentNo=issued.documentNo;
+      filename=handoverFilename(recipient,documentNo);
+      await logActivity({category:"document",action:issued.reused?"พิมพ์ซ้ำใบรับมอบ":"ออกใบรับมอบ",ref:documentNo,dedupe:issued.reused,employeeId:body.recipientId,
+        detail:[form.kind,rows.length?`Asset ${rows.map(r=>r.asset_code).join(", ")}`:"",accessories.length?`Accessories ${accessories.length} รายการ`:""].filter(Boolean).join(" · "),accountId});
     }else {
       buffer=await (body.format==="xlsx"?assetWorkbook(rows):assetPdf(rows));
       filename=`AMZAP-${body.format}.${body.format==="xlsx"?"xlsx":"pdf"}`;
+      await logActivity({category:"document",action:body.format==="xlsx"?"Export Asset (Excel)":"Export Asset (PDF)",ref:`${rows.length} รายการ`,accountId});
     }
     // ส่งไฟล์เป็น binary พร้อมชื่อดาวน์โหลด และ no-store เพื่อไม่ cache รายงานพนักงาน
     const extension=body.format==="xlsx"?"xlsx":"pdf";
     const fallbackFilename=`AMZAP-${body.format}.${extension}`;
-    return new Response(new Uint8Array(buffer),{headers:{"Content-Type":extension==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf","Content-Disposition":`attachment; filename="${fallbackFilename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    return new Response(new Uint8Array(buffer),{headers:{"Content-Type":extension==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf","Content-Disposition":`attachment; filename="${fallbackFilename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...(documentNo?{"X-Document-No":documentNo}:{})}});
   }catch(error){console.error("Export failed",error);return Response.json({error:"ไม่สามารถสร้างรายงานได้ กรุณาลองใหม่"},{status:500});}
 }

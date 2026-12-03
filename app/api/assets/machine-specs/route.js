@@ -207,5 +207,8 @@ export async function PUT(request) {
       }
     }
     return { items: results, saved: results.filter((item) => item.status === "saved").length };
-  });
+  }, ({ items }) => items.filter((item) => item.status === "saved").map((item) => ({
+    category: "asset", action: "นำเข้าสเปกเครื่อง", assetId: item.asset?.id,
+    detail: `${item.fieldCount} ช่อง${Object.keys(item.changes ?? {}).length ? ` · แก้ ${Object.keys(item.changes).join(", ")}` : ""}`,
+  })));
 }

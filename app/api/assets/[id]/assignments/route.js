@@ -4,6 +4,7 @@ import {
 } from "@/lib/assignments";
 
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 
 export const runtime = "nodejs";
@@ -60,6 +61,12 @@ export async function POST(request, { params }) {
   try {
     const session = await auth();
     const assignment = await changeAssignment(id, body, String(session.user.id));
+    const ASSIGN_ACTIONS = { assign: "มอบ Asset ให้พนักงาน", return: "รับคืน Asset เข้าคลัง IT", ready: "ซ่อมเสร็จ พร้อมใช้งาน" };
+    await logAction({ category: "asset", action: ASSIGN_ACTIONS[body.action] ?? "เปลี่ยนผู้ถือ Asset", assetId: id,
+      employeeId: body.action === "assign" ? body.assignedTo : assignment?.returned_by_user_id ?? body.returnedByUserId,
+      detail: [body.date, body.returnReason || body.readyReason || body.assignmentNotes,
+        body.action === "return" ? (body.returnCondition === "repair" ? "ส่งซ่อม" : "พร้อมใช้") : null].filter(Boolean).join(" · "),
+      accountId: String(session.user.id) });
 
     return Response.json({
       success: true,

@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { workflowAccount } from "@/lib/asset-workflow-api";
 import { AssetWorkflowError } from "@/lib/asset-scan";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { checkGoogleDriveConnection } from "@/lib/google-drive";
 import {
   isLocalSettingsServer,
@@ -49,6 +50,7 @@ export async function PUT(request) {
     if (raw.length > 1500) throw new Error("Settings are too long");
     const settings = validatePhotoStorageSettings(JSON.parse(raw));
     await saveServerSettings(settings);
+    await logAction({ category: "settings", action: "เปลี่ยนที่จัดเก็บรูป Asset", detail: settings?.photoStorageMode });
     return Response.json({ success: true, settings }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof SyntaxError || error.message?.includes("path") ||

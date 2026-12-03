@@ -5,6 +5,7 @@ import { getRequisition } from '@/lib/asset-requisitions';
 import { AssetWorkflowError } from '@/lib/asset-scan';
 import { ReportLoadError } from '../../ReportsShell';
 import PrintButton from './PrintButton';
+import { requisitionNumber } from '@/lib/document-numbers';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,7 @@ export default async function RequisitionDocumentPage({ params }) {
     console.error('Requisition document load failed', error);
     return <ReportLoadError retryHref={`/reports/requisitions/${encodeURIComponent(id)}`} />;
   }
-  const number = `REQ-${request.id.padStart(6, '0')}`;
+  const number = requisitionNumber(request);
   const pdfUrl = `/api/asset-requisitions/${request.id}/pdf`;
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6">

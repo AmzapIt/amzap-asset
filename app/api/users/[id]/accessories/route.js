@@ -6,5 +6,7 @@ export async function GET(request,{params}) {
   return accessoryApi(request,false,async()=>getEmployeeAccessories((await params).id));
 }
 export async function POST(request,{params}) {
-  return accessoryApi(request,true,async(actor)=>({result:await issueAccessories((await params).id,await request.json(),actor)}));
+  const {id}=await params; let body;
+  return accessoryApi(request,true,async(actor)=>({result:await issueAccessories(id,body=await request.json(),actor)}),
+    ()=>({category:"accessory",action:"มอบ Accessories",accessoryStockId:body?.stock_item_id,employeeId:id,detail:`${body?.quantity ?? ""} ชิ้น`}));
 }

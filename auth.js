@@ -5,6 +5,13 @@ import { z } from "zod";
 
 import { authConfig } from "./auth.config";
 import { query } from "@/lib/db";
+import { logActivity } from "@/lib/activity-log";
+
+// Log การเข้าสู่ระบบ: บันทึกชื่อที่พิมพ์และเหตุผลกว้าง ๆ ไม่บันทึกรหัสผ่าน
+function loginFailed(login, reason, account = null) {
+  return logActivity({ category: "login", action: "Login ไม่สำเร็จ", ref: login, detail: reason,
+    accountId: account?.id ?? null, actorName: account ? null : "ไม่พบบัญชี" });
+}
 
 // =========================================================
 // ดึง Account Login จาก PostgreSQL
@@ -88,11 +95,13 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         const account = await getAccountByLogin(login);
 
         if (!account) {
+          await loginFailed(login, "ไม่พบบัญชี");
           return null;
         }
 
         // Account ถูกปิดใช้งาน
         if (!account.is_active) {
+          await loginFailed(login, "บัญชีถูกปิดใช้งาน", account);
           return null;
         }
 
@@ -100,6 +109,7 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
           new TextEncoder().encode(password).length > 72 ||
           (password.length < 6 && !account.must_change_password)
         ) {
+          await loginFailed(login, "รหัสผ่านไม่ถูกต้อง", account);
           return null;
         }
 
@@ -112,8 +122,11 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
         );
 
         if (!passwordMatches) {
+          await loginFailed(login, "รหัสผ่านไม่ถูกต้อง", account);
           return null;
         }
+
+        await logActivity({ category: "login", action: "Login สำเร็จ", accountId: String(account.id) });
 
         // -----------------------------------------------------
         // ข้อมูลที่จะถูกส่งเข้า JWT callback
@@ -130,6 +143,13 @@ export const { auth, handlers, signIn, signOut, unstable_update } = NextAuth({
       },
     }),
   ],
+
+  events: {
+    async signOut(message) {
+      const accountId = message?.token?.sub;
+      if (accountId) await logActivity({ category: "login", action: "Logout", accountId: String(accountId) });
+    },
+  },
 
   callbacks: {
     // เก็บ role ลง JWT

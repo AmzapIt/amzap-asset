@@ -3,8 +3,8 @@ import { releaseLicense } from '@/lib/license-inventory';
 
 export const runtime = 'nodejs';
 export async function POST(request, { params }) {
-  return inventoryApi(true, async account => {
-    const { id, assignmentId } = await params;
-    return { result: await releaseLicense(id, assignmentId, await request.json(), account.id) };
-  });
+  const { id, assignmentId } = await params;
+  return inventoryApi(true, async account => (
+    { result: await releaseLicense(id, assignmentId, await request.json(), account.id) }
+  ), () => ({ category: 'license', action: 'คืนสิทธิ์ License', licenseId: id }));
 }

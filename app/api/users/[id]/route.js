@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { inventorySchema } from "@/lib/inventory-schema";
 
 export const runtime = "nodejs";
@@ -73,6 +74,8 @@ export async function GET(request, { params }) {
       );
     }
 
+    await logAction({ category: "employee", action: "แก้ไขข้อมูลพนักงาน", employeeId: id,
+      detail: `แก้ ${Object.keys(body ?? {}).join(", ")}` });
     return Response.json({
       success: true,
       user: result.rows[0],
@@ -498,6 +501,7 @@ export async function DELETE(request, { params }) {
       );
     }
 
+    await logAction({ category: "employee", action: "ลบพนักงาน", employeeName: deleteResult.rows[0]?.full_name, ref: `#${id}` });
     return Response.json({
       success: true,
       deleted_user: deleteResult.rows[0],

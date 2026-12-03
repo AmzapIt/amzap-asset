@@ -6,5 +6,6 @@ export async function GET() {
   return inventoryApi(false, () => getConsumableInventory());
 }
 export async function POST(request) {
-  return inventoryApi(true, async account => ({ result: await createConsumable(await request.json(), account.id) }));
+  return inventoryApi(true, async account => ({ result: await createConsumable(await request.json(), account.id) }),
+    ({ result }) => ({ category: 'consumable', action: 'เพิ่ม Consumables', consumableId: result?.id }));
 }

@@ -12,8 +12,8 @@ const HANDOVER_KINDS = [
   "คืนอุปกรณ์",
 ];
 
+// เลขที่เอกสาร (HO-ปี-ลำดับ) ระบบออกให้ตอนสร้าง PDF ไม่ต้องกรอก
 const HANDOVER_FIELDS = [
-  ["documentNo", "เลขที่เอกสาร", 60],
   ["date", "วันที่ส่งมอบ", 10],
   ["location", "สถานที่ส่งมอบ", 100],
   ["purpose", "วัตถุประสงค์การใช้งาน", 150],
@@ -54,6 +54,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   const [recipient, setRecipient] = useState(initialRecipient);
   const [form, setForm] = useState({ kind: "พนักงานใหม่", deliveredBy: defaultDeliveredBy });
   const [busy, setBusy] = useState(false);
+  const [issuedNo, setIssuedNo] = useState("");
   const [error, setError] = useState("");
 
   const statuses = useMemo(
@@ -137,6 +138,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
         throw new Error(data.error || "ไม่สามารถสร้างเอกสารได้");
       }
 
+      if (format === "handover") setIssuedNo(response.headers.get("X-Document-No") || "");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
@@ -504,6 +506,10 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           </div>
         )}
 
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          เลขที่เอกสาร: ระบบออกให้อัตโนมัติตอนสร้าง PDF (HO-ปี-ลำดับ) · เปิดซ้ำภายใน 10 นาทีด้วยรายการเดิมได้เลขเดิม
+          {issuedNo && <span className="ml-1 font-semibold text-emerald-700">· ออกล่าสุด {issuedNo}</span>}
+        </p>
         <div className="grid gap-4 md:grid-cols-2">
           {HANDOVER_FIELDS.map(([key, label, max]) => (
             <label key={key} className="text-sm font-medium">

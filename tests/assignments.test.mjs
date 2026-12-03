@@ -64,7 +64,8 @@ test("new issue must start in IT stock and updates employee location", async () 
 test("return records reason, condition and receiving IT account, then moves to stock and clears owner", async () => {
   const pool = createPool({ status: "In Use", locationId: "4", ownerId: "2", current });
   const result = await changeAssignment("1", returned, "7", pool);
-  assert.equal(result, null);
+  // คืนผู้ส่งคืนไว้ให้ Log การใช้งานบันทึกชื่อพนักงาน
+  assert.deepEqual(result, { returned_by_user_id: "2" });
   assert.ok(pool.calls.some((call) =>
     call.sql.startsWith("UPDATE public.assets SET status=$2") &&
     call.sql.includes("asset_owner_id=NULL") && call.values[1] === "In Stock" && call.values[2] === "9",

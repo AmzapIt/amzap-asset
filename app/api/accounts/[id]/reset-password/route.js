@@ -1,5 +1,7 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { query } from "@/lib/db";
+import { logAction } from "@/lib/log-action";
 import {
   AccountError,
   resetAccountPassword,
@@ -23,6 +25,9 @@ export async function POST(request, { params }) {
       String(session.user.id),
     );
 
+    const target = (await query("SELECT username,email,display_name FROM public.app_accounts WHERE id=$1", [id])).rows[0];
+    await logAction({ category: "account", action: "รีเซ็ตรหัสผ่าน", ref: target?.username || target?.email || target?.display_name,
+      href: "/accounts", accountId: String(session.user.id) });
     return Response.json({ success: true });
   } catch (error) {
     if (error instanceof AccountError) {

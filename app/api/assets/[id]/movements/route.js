@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import {
   AssetMovementError,
   moveAsset,
@@ -30,6 +31,8 @@ export async function POST(request, { params }) {
     const session = await auth();
     const result = await moveAsset(id, body, String(session.user.id));
 
+    await logAction({ category: "asset", action: "ย้าย/เปลี่ยนข้อมูลการใช้งาน Asset", assetId: id, employeeId: body?.toOwnerId,
+      detail: [body?.movementDate, body?.reason].filter(Boolean).join(" · "), accountId: String(session.user.id) });
     return Response.json({ success: true, ...result });
   } catch (error) {
     if (error instanceof AssetMovementError) {

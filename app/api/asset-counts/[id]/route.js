@@ -6,8 +6,9 @@ export async function GET(_request, { params }) {
   return assetWorkflowApi(false, async () => getCountSession((await params).id));
 }
 export async function PATCH(request, { params }) {
+  const { id } = await params;
   return assetWorkflowApi(true, async (account) => {
     if ((await request.json())?.action !== 'close') throw new AssetWorkflowError('คำสั่งไม่ถูกต้อง');
-    return { session: await closeCountSession((await params).id, account.id) };
-  });
+    return { session: await closeCountSession(id, account.id) };
+  }, () => ({ category: 'asset', action: 'ปิดรอบตรวจนับ', ref: `รอบตรวจนับ #${id}`, href: `/asset-counts/${id}` }));
 }

@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { masterConfig } from "@/lib/master-config";
 import { saveMaster } from "@/lib/master-data";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 export const runtime = "nodejs";
 export async function GET(request, { params }) {
   const { kind } = await params;
@@ -27,7 +28,12 @@ export async function POST(request, { params }) {
   if (!Object.hasOwn(masterConfig, kind))
     return Response.json({ error: "Not found" }, { status: 404 });
   try {
-    const result = await saveMaster(kind, await request.json());
+    const body = await request.json();
+    const result = await saveMaster(kind, body);
+    if (result.rowCount) {
+      await logAction({ category: "master", action: body?.id ? "แก้ไข Master Data" : "เพิ่ม Master Data",
+        ref: [result.rows[0].code, result.rows[0].name].filter(Boolean).join(" "), href: `/master/${kind}`, detail: kind });
+    }
     return result.rowCount
       ? Response.json({ row: result.rows[0] })
       : Response.json({ error: "Not found" }, { status: 404 });

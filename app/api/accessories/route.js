@@ -5,5 +5,7 @@ import { receiveAccessories } from "@/lib/accessory-inventory";
 export const runtime="nodejs";
 export async function GET(request) { return accessoryApi(request,false,()=>getAccessoryInventory()); }
 export async function POST(request) {
-  return accessoryApi(request,true,async(actor)=>({result:await receiveAccessories(await request.json(),actor)}));
+  let body;
+  return accessoryApi(request,true,async(actor)=>({result:await receiveAccessories(body=await request.json(),actor)}),
+    ({result})=>({category:"accessory",action:"รับเข้า Stock",accessoryStockId:result?.stock_item_id,detail:`${body?.quantity ?? ""} ชิ้น · คงเหลือ ${result?.available_quantity ?? "-"}`}));
 }

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import EmployeePicker from '@/app/components/EmployeePicker';
 import { readApiResponse } from '@/lib/client-api';
+import { requisitionNumber } from '@/lib/document-numbers';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5';
 const emptyItem = () => ({ name: '', quantity: 1, returnedAssetId: '', replacementAssetId: '', details: '' });
@@ -67,7 +68,7 @@ export default function RequisitionForm({
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="create-request-heading">
       <h2 id="create-request-heading" className="text-xl font-bold">
-        {initialRequest ? `แก้ไขใบขอเบิก REQ-${initialRequest.id.padStart(6, '0')}` : 'สร้างใบขอเบิก / เปลี่ยนอุปกรณ์'}
+        {initialRequest ? `แก้ไขใบขอเบิก ${requisitionNumber(initialRequest)}` : 'สร้างใบขอเบิก / เปลี่ยนอุปกรณ์'}
       </h2>
       <p className="mt-2 text-sm text-slate-600">บันทึกแล้วพิมพ์ให้ผู้ขอ ผู้อนุมัติ และเจ้าหน้าที่ IT เซ็นบนกระดาษ ไม่ใช่การเบิกจ่ายหรือรับคืนจริง</p>
       <form onSubmit={submit} className="mt-5 space-y-5">

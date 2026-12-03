@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 import { getMachineSpecsEnabled, saveMachineSpecsEnabled } from "@/lib/machine-specs-settings";
 
 export const runtime = "nodejs";
@@ -29,6 +30,7 @@ export async function PUT(request) {
     }
     const session = await auth();
     const enabled = await saveMachineSpecsEnabled(body.enabled, String(session.user.id));
+    await logAction({ category: "settings", action: enabled ? "เปิดสคริปต์ตรวจเครื่อง" : "ปิดสคริปต์ตรวจเครื่อง", accountId: String(session.user.id) });
     return Response.json({ success: true, enabled });
   } catch (error) {
     if (error instanceof SyntaxError) return Response.json({ error: "ข้อมูลคำขอไม่ถูกต้อง" }, { status: 400 });

@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { requireWrite } from "@/lib/access";
+import { logAction } from "@/lib/log-action";
 
 export const runtime = "nodejs";
 
@@ -292,6 +293,7 @@ export async function POST(request) {
       ]
     );
 
+    await logAction({ category: "employee", action: "เพิ่มพนักงาน", employeeId: result.rows[0]?.id, detail: result.rows[0]?.employee_code });
     return Response.json(
       {
         success: true,
