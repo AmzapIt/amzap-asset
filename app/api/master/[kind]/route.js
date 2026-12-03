@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { masterConfig } from "@/lib/master-config";
+import { withMasterUsage } from "@/lib/master-usage";
 import { saveMaster } from "@/lib/master-data";
 import { requireWrite } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
@@ -10,7 +11,7 @@ export async function GET(request, { params }) {
     return Response.json({ error: "Not found" }, { status: 404 });
   try {
     return Response.json({
-      rows: (await query(`SELECT * FROM public.${kind} ORDER BY name,id`)).rows,
+      rows: await withMasterUsage(kind, (await query(`SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
     });
   } catch (error) {
     console.error(error);

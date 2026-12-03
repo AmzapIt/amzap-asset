@@ -1,37 +1,58 @@
 import Link from "next/link";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 
-const REPORT_TABS = [
-  { href: "/reports/assets", view: "assets", label: "Export Asset" },
-  { href: "/reports/requisitions", view: "requisitions", label: "ใบขอเบิก / เปลี่ยนทดแทน-คืน" },
-  {
-    href: "/reports/handover",
-    view: "handover",
-    label: "ใบรับมอบ Asset/Accessory",
+// เมนูแบ่งเป็นกลุ่มตาม Sidebar: เอกสาร / รายงาน / พนักงาน · แต่ละหน้าแสดงเฉพาะแท็บในกลุ่มของตัวเอง
+// URL ยังเป็น /reports/... เหมือนเดิม ลิงก์ที่บันทึกไว้ใช้ได้
+export const REPORT_GROUPS = {
+  documents: {
+    eyebrow: "เอกสาร",
+    tabs: [
+      { href: "/reports/requisitions", view: "requisitions", label: "ใบขอเบิก" },
+      { href: "/reports/handover", view: "handover", label: "ใบรับมอบ" },
+      { href: "/reports/return-forms", view: "return-forms", label: "ใบคืนทรัพย์สิน", operational: true },
+      { href: "/reports/verifications", view: "verifications", label: "ใบตรวจยืนยัน" },
+    ],
   },
-  { href: "/reports/return-forms", view: "return-forms", label: "ใบคืนทรัพย์สิน (ลาออก)" },
-  { href: "/reports/verifications", view: "verifications", label: "ตรวจยืนยันทรัพย์สินประจำรอบ" },
-  { href: "/reports/custody", view: "custody", label: "ผู้ถือครองและเบิก–คืน" },
-  { href: "/reports/offboarding", view: "offboarding", label: "ลาออก · คืนของค้าง" },
-];
+  reports: {
+    eyebrow: "รายงาน",
+    tabs: [
+      { href: "/reports/assets", view: "assets", label: "Export Asset" },
+      { href: "/reports/custody", view: "custody", label: "ผู้ถือครองและประวัติเบิก–คืน", operational: true },
+    ],
+  },
+  employees: {
+    eyebrow: "พนักงาน",
+    tabs: [
+      { href: "/users", view: "users", label: "รายชื่อพนักงาน" },
+      { href: "/reports/offboarding", view: "offboarding", label: "ลาออก / คืนของค้าง", operational: true },
+    ],
+  },
+};
 
-// Layout กลางของหน้ารายงานรวมเมนูย่อย ขณะที่แต่ละ route โหลดเฉพาะข้อมูลที่ใช้
-export default function ReportsShell({ children, description, title, view, canViewOperational = false }) {
-  const tabs = REPORT_TABS.filter((tab) =>
-    canViewOperational || !["custody", "offboarding", "return-forms"].includes(tab.view));
+export function reportGroupOf(view) {
+  return Object.values(REPORT_GROUPS).find((group) => group.tabs.some((tab) => tab.view === view)) ?? REPORT_GROUPS.reports;
+}
+
+// Layout กลางของหน้าเอกสาร/รายงาน ขณะที่แต่ละ route โหลดเฉพาะข้อมูลที่ใช้
+// หน้าที่ไม่ส่ง canViewOperational มา จะตรวจสิทธิ์จากบัญชีปัจจุบันเอง (Admin/IT Staff เห็นแท็บงาน IT)
+export default async function ReportsShell({ children, description, title, view, canViewOperational }) {
+  const group = reportGroupOf(view);
+  const operational = canViewOperational ?? (await workflowPageAccount()).canWrite;
+  const tabs = group.tabs.filter((tab) => operational || !tab.operational);
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6 sm:py-8 xl:px-8">
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         <header className="rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 p-5 text-white shadow-lg sm:p-7">
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-200">
-            Documents & exports
+            {group.eyebrow}
           </p>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
           <p className="mt-2 text-blue-100">{description}</p>
         </header>
 
         <nav
-          aria-label="เมนูรายงาน"
-          className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:flex sm:flex-wrap"
+          aria-label={`เมนู${group.eyebrow}`}
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:flex sm:flex-wrap"
         >
           {tabs.map((tab) => {
             const isActive = view === tab.view;

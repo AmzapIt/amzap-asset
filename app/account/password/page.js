@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { query } from "@/lib/db";
 import ChangePasswordForm from "./ChangePasswordForm";
-import SettingsNav from "@/app/settings/SettingsNav";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,13 +31,11 @@ export default async function ChangePasswordPage() {
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-200">
             Account security
           </p>
-          <h1 className="mt-2 text-3xl font-bold">Change Password</h1>
+          <h1 className="mt-2 text-3xl font-bold">เปลี่ยนรหัสผ่าน</h1>
           <p className="mt-2 text-blue-100">
             {account.display_name} · {account.email}
           </p>
         </header>
-
-        <SettingsNav view="password" admin={account.role === "Admin"} />
 
         <ChangePasswordForm
           mustChangePassword={account.must_change_password === true}

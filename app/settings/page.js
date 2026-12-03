@@ -5,36 +5,34 @@ import { isLocalSettingsServer, readServerSettings } from "@/lib/server-settings
 import packageInfo from "@/package.json";
 import PhotoStorageSettings from "./PhotoStorageSettings";
 import StickerSettings from "./StickerSettings";
-import SettingsNav from "./SettingsNav";
+import SettingsNav, { settingsTabsFor } from "./SettingsNav";
 import DocumentSettings from "./DocumentSettings";
 import { getItSignerName } from "@/lib/document-settings";
 import MachineSpecsSettings from "./MachineSpecsSettings";
 import { getMachineSpecsEnabled } from "@/lib/machine-specs-settings";
 import { parseLogFilters } from "@/lib/activity-log";
 import ActivityLogSection from "./ActivityLogSection";
+import AccountsSection from "./AccountsSection";
+import MasterDataManager from "./MasterDataManager";
+import { MASTER_KINDS } from "@/lib/master-config";
+import { masterCounts } from "@/lib/master-usage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MASTER_ITEMS = [
-  ["departments", "Departments", "แผนกของพนักงานและทรัพย์สิน"],
-  ["locations", "Locations", "สถานที่ใช้งาน รวมถึงคลัง IT"],
-  ["vendors", "Vendors", "ผู้จำหน่ายและผู้ให้บริการ"],
-  ["asset_types", "Asset Types", "ประเภทอุปกรณ์"],
-  ["asset_subtypes", "Asset Subtypes", "ประเภทย่อยของอุปกรณ์ เช่น NET → Firewall"],
-  ["accessory_types", "Accessory Types", "ประเภทอุปกรณ์เสริม"],
-];
 
 export default async function SettingsPage({ searchParams }) {
   const account = await workflowPageAccount();
   const admin = account.role === "Admin";
   const params = (await searchParams) || {};
   const requested = params.tab;
-  const allowed = new Set(admin ? ["overview", "photos", "labels", "documents", "machine", "master", "log"] : ["overview"]);
+  const allowed = new Set(settingsTabsFor(admin).map(([key]) => key));
   const tab = typeof requested === "string" && allowed.has(requested) ? requested : "overview";
   const photoSettings = admin ? readServerSettings() : null;
   const itSignerName = admin && tab === "documents" ? await getItSignerName().catch(() => "") : "";
   const machineSpecsEnabled = admin && tab === "machine" ? await getMachineSpecsEnabled().catch(() => false) : false;
+  const masterKind = MASTER_KINDS.some(([kind]) => kind === params.kind) ? params.kind : MASTER_KINDS[0][0];
+  const counts = tab === "master" ? await masterCounts({ query }) : {};
   let databaseOnline = false;
   let inUseCount = null;
   try {
@@ -52,7 +50,7 @@ export default async function SettingsPage({ searchParams }) {
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         <header className="rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 p-5 text-white shadow-lg sm:p-7">
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-200">System configuration</p>
-          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Settings</h1>
+          <h1 className="mt-2 text-2xl font-bold sm:text-3xl">ตั้งค่าระบบ</h1>
           <p className="mt-2 text-blue-100">ตรวจสถานะระบบและจัดการค่าที่ใช้ในการทำงาน</p>
         </header>
 
@@ -78,7 +76,9 @@ export default async function SettingsPage({ searchParams }) {
 
         {tab === "log" && admin && <ActivityLogSection filters={parseLogFilters(params)} />}
 
-        {tab === "master" && admin &&<section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">Master Data</h2><p className="mt-1 text-sm text-slate-600">ใช้หน้าจัดการเดิม ข้อมูลและการทำงานไม่เปลี่ยน</p><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{MASTER_ITEMS.map(([kind, title, description]) => <Link key={kind} href={`/master/${kind}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50"><span className="font-semibold text-blue-800">{title}</span><span className="mt-1 block text-sm text-slate-600">{description}</span></Link>)}</div></section>}
+        {tab === "master" && <MasterDataManager kind={masterKind} counts={counts} canEdit={account.canWrite} canEditSubtypes={admin} />}
+
+        {tab === "accounts" && admin && <AccountsSection currentAccountId={account.id} />}
       </div>
     </main>
   );

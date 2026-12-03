@@ -50,7 +50,7 @@ export default async function HandoverReportsPage({ searchParams }) {
   return (
     <ReportsShell
       view="handover"
-      title="Asset & Accessory Handover"
+      title="ใบรับมอบ Asset / Accessory"
       description="จัดทำใบรับมอบจากผู้ครอบครองปัจจุบัน พร้อม Accessory ที่ยังไม่คืน"
     >
       <ExportPanel

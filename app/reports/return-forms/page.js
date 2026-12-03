@@ -58,7 +58,7 @@ export default async function ReturnFormsPage() {
     .filter((row) => row.asset_count > 0 || row.accessory_count > 0);
 
   return (
-    <ReportsShell view="return-forms" canViewOperational title="ใบคืนทรัพย์สิน (ลาออก)"
+    <ReportsShell view="return-forms" canViewOperational title="ใบคืนทรัพย์สิน"
       description="พิมพ์ใบคืนในวันสุดท้ายของพนักงาน ตรวจนับของจริงแล้วกรอกผลและลงนามด้วยมือ จากนั้นคีย์รับคืนในระบบตามใบ">
       <ReportTable rows={rows} columns={columns} filename="AMZAP-พนักงานที่ถือทรัพย์สิน.csv"
         linkField="employee_name" linkLabel="เปิดหน้าพนักงาน" linkTargetField="user_id"

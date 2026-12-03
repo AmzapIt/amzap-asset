@@ -37,7 +37,7 @@ export default async function AssetReportsPage() {
   return (
     <ReportsShell
       view="assets"
-      title="Asset Export"
+      title="Export Asset"
       description="กรองและส่งออกรายการ Asset เป็น Excel หรือ PDF"
     >
       <ExportPanel
