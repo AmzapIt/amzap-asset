@@ -50,7 +50,9 @@ export default async function Home() {
     { label: "ทรัพย์สินทั้งหมด", count: data.total, href: assetListHref() },
     ...data.statuses.map(({ status, count }) => ({
       label: STATUS_LABELS[status] || status, count, href: assetListHref({ status }),
-      note: status === "In Use" && data.total ? `${Math.round((count / data.total) * 100)}% ของทั้งหมด` : "",
+      note: status === "In Use" && data.total
+        ? [`${Math.round((count / data.total) * 100)}% ของทั้งหมด`, data.shared ? `ส่วนกลาง ${number(data.shared)}` : ""].filter(Boolean).join(" · ")
+        : "",
     })),
   ];
 

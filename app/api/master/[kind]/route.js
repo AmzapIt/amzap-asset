@@ -11,7 +11,10 @@ export async function GET(request, { params }) {
     return Response.json({ error: "Not found" }, { status: 404 });
   try {
     return Response.json({
-      rows: await withMasterUsage(kind, (await query(`SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
+      rows: await withMasterUsage(kind, (await query(kind === "locations"
+        // ห้องเรียงต่อจากสาขาของตัวเอง และมีชื่อเต็ม "สาขา › ห้อง"
+        ? "SELECT *, public.location_label(id) AS label FROM public.locations ORDER BY public.location_label(id), id"
+        : `SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
     });
   } catch (error) {
     console.error(error);
@@ -39,6 +42,8 @@ export async function POST(request, { params }) {
       ? Response.json({ row: result.rows[0] })
       : Response.json({ error: "Not found" }, { status: 404 });
   } catch (error) {
+    // ข้อความจาก trigger ของ DB (เช่น กติกาห้อง/สาขา) เป็นภาษาไทยที่ให้ผู้ใช้อ่านได้
+    if (error.code === "P0001") return Response.json({ error: error.message }, { status: 400 });
     if (error.code) {
       console.error(error);
       return Response.json(

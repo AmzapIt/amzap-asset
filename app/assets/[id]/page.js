@@ -133,7 +133,7 @@ async function readLookup(tableName, ids) {
 
   const lookupSql = {
     user: 'SELECT * FROM public."user" WHERE id = ANY($1::bigint[])',
-    locations: "SELECT * FROM public.locations WHERE id = ANY($1::bigint[])",
+    locations: "SELECT *, public.location_label(id) AS label FROM public.locations WHERE id = ANY($1::bigint[])",
     departments:
       "SELECT * FROM public.departments WHERE id = ANY($1::bigint[])",
     vendors: "SELECT * FROM public.vendors WHERE id = ANY($1::bigint[])",
@@ -442,7 +442,7 @@ export default async function AssetDetailPage({ params }) {
       [asset.asset_owner_id, !currentAssignment && asset.status === "In Use"],
     ),
     query(
-      `SELECT id,name,building,floor,room,is_active
+      `SELECT id,name,building,floor,room,is_active,public.location_label(id) AS label
        FROM public.locations
        WHERE is_active=true OR id=$1
        ORDER BY name,id`,
@@ -484,7 +484,7 @@ export default async function AssetDetailPage({ params }) {
 
     if (!location) return `ไม่พบ Location (ID ${locationId})`;
 
-    return [location.name, location.building, location.floor, location.room]
+    return [location.label ?? location.name, location.building, location.floor, location.room]
       .filter(Boolean)
       .join(" / ");
   }
@@ -501,13 +501,17 @@ export default async function AssetDetailPage({ params }) {
   // ข้อมูลเดิมยังไม่มี Assignment จึงใช้ Owner เป็นผู้ครอบครองชั่วคราวเท่านั้น
   // หลัง Asset มีประวัติ Assignment แล้ว การคืนจะทำให้ผู้ครอบครองเป็นค่าว่าง
   const hasAssignmentHistory = (assignments?.length ?? 0) > 0;
+  // Asset ส่วนกลาง (migration 040): ไม่มีผู้ถือ แสดงเป็น "ส่วนกลาง" + แผนกที่ดูแล
+  const currentShared = currentAssignment?.assignment_type === "shared";
+  const sharedLabel = (item) => ["ส่วนกลาง", item.department_id != null ? `แผนกที่ดูแล ${departmentName(item.department_id)}` : null]
+    .filter(Boolean).join(" · ");
   const currentHolderName = currentAssignment
-    ? personName(currentAssignment.assigned_to)
+    ? currentShared ? sharedLabel(currentAssignment) : personName(currentAssignment.assigned_to)
     : !hasAssignmentHistory && !legacyHolderExcluded && asset.status === "In Use" && asset.asset_owner_id != null
       ? ownerName
       : null;
   const holderSource = currentAssignment
-    ? "Assignment"
+    ? currentShared ? "Asset ส่วนกลาง" : "Assignment"
     : !hasAssignmentHistory && !legacyHolderExcluded && asset.status === "In Use" && asset.asset_owner_id != null
       ? "Asset Owner (ข้อมูลเดิม)"
       : null;
@@ -596,6 +600,8 @@ export default async function AssetDetailPage({ params }) {
                 : undefined}
               users={activeUsers.rows}
               locations={availableLocations.rows}
+              departments={availableDepartments.rows}
+              currentShared={currentShared}
               today={databaseDate.rows[0].today}
               canWrite={canWrite}
             />
@@ -665,9 +671,9 @@ export default async function AssetDetailPage({ params }) {
                 <div key={item.id} className="rounded-lg border p-4">
                   <InfoGrid
                     rows={[
-                      ["ผู้ครอบครอง", personName(item.assigned_to)],
+                      ["ผู้ครอบครอง", item.assignment_type === "shared" ? "ส่วนกลาง" : personName(item.assigned_to)],
                       ["Location", locationName(item.location_id)],
-                      ["แผนก ณ วันที่มอบหมาย", departmentName(item.department_id)],
+                      [item.assignment_type === "shared" ? "แผนกที่ดูแล" : "แผนก ณ วันที่มอบหมาย", departmentName(item.department_id)],
                       ["วันที่มอบหมาย", formatDate(item.assigned_date)],
                       ["วันที่รับคืน", formatDate(item.returned_date)],
                       ["หมายเหตุการมอบหมาย", item.assignment_notes],

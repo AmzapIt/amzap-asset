@@ -11,7 +11,7 @@ const columns = [
   { key: "asset_code", label: "Asset Code" },
   { key: "asset_name", label: "ชื่อ Asset" },
   { key: "holder_name", label: "ผู้ถือครอง" },
-  { key: "department_name", label: "แผนก" },
+  { key: "department_name", label: "แผนก / แผนกที่ดูแล" },
   { key: "location_name", label: "สถานที่ ณ ตอนเบิก" },
   { key: "assigned_date", label: "วันที่เบิก" },
   { key: "issue_actor", label: "ผู้บันทึกเบิก" },
@@ -36,7 +36,7 @@ export default async function CustodyReportPage() {
   }
   const reportRows = rows.map((row) => ({
     ...row,
-    period_status_label: row.period_status === "current" ? "ยังถืออยู่" : "คืนแล้ว",
+    period_status_label: { current: "ยังถืออยู่", shared: "ส่วนกลาง (ติดตั้งอยู่)" }[row.period_status] ?? "คืนแล้ว",
   }));
 
   return (
@@ -44,7 +44,7 @@ export default async function CustodyReportPage() {
       description="สรุปการถือครองปัจจุบันและประวัติการเบิกคืน Asset พร้อมผู้ทำรายการ เหตุผล และวันที่">
       <ReportTable rows={reportRows} columns={columns} filename="AMZAP-ประวัติเบิกคืน.csv"
         filterField="period_status" filterLabel="สถานะการถือครอง"
-        filterOptions={[{ value: "current", label: "ยังถืออยู่" }, { value: "returned", label: "คืนแล้ว" }]}
+        filterOptions={[{ value: "current", label: "ยังถืออยู่" }, { value: "shared", label: "Asset ส่วนกลาง" }, { value: "returned", label: "คืนแล้ว" }]}
         linkField="asset_code" linkLabel="เปิด Asset" linkTargetField="asset_id" linkPrefix="/assets/" />
     </ReportsShell>
   );

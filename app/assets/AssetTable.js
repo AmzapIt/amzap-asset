@@ -113,6 +113,12 @@ function SortableHeader({
 // assets คือ Array ที่ PostgreSQL ส่งมา
 // ==================================================
 // linkFilters: ตัวกรองจากลิงก์ Dashboard ใช้แทนค่าที่จำไว้ และไม่บันทึกทับค่าที่จำไว้
+// Asset ส่วนกลางไม่มีผู้ถือ แสดง "ส่วนกลาง" และแผนกที่ดูแล (ถ้ามี) แทน
+function holderLabel(asset) {
+  if (asset.is_shared) return ["ส่วนกลาง", asset.shared_department].filter(Boolean).join(" · ");
+  return asset.current_holder || "-";
+}
+
 export default function AssetTable({ assets, linkFilters = null, today = "" }) {
   // เก็บข้อความที่ผู้ใช้พิมพ์ค้นหา
   const [searchText, setSearchText] = useState("");
@@ -274,6 +280,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
       locationCounts,
       assignedCount: assets.filter((asset) => Boolean(asset.current_holder))
         .length,
+      sharedCount: assets.filter((asset) => asset.is_shared).length,
       unlocatedCount: assets.filter((asset) => !asset.location).length,
     };
   }, [assets]);
@@ -313,6 +320,8 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
           asset.serial_number,
           asset.owner_name,
           asset.current_holder,
+          asset.is_shared ? "ส่วนกลาง" : "",
+          asset.shared_department,
           asset.location,
           asset.department,
           asset.status,
@@ -345,7 +354,8 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
     const matchesHolder =
       !selectedHolder ||
       (selectedHolder === "assigned" && hasHolder) ||
-      (selectedHolder === "unassigned" && !hasHolder);
+      (selectedHolder === "shared" && asset.is_shared) ||
+      (selectedHolder === "unassigned" && !hasHolder && !asset.is_shared);
 
     // ต้องตรงกับเงื่อนไขทั้งหมด
     return (
@@ -710,8 +720,11 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             <option value="assigned">
               มีผู้ครอบครอง ({filterOptions.assignedCount})
             </option>
+            <option value="shared">
+              ส่วนกลาง ({filterOptions.sharedCount})
+            </option>
             <option value="unassigned">
-              ยังไม่มีผู้ครอบครอง ({assets.length - filterOptions.assignedCount})
+              ยังไม่มีผู้ครอบครอง ({assets.length - filterOptions.assignedCount - filterOptions.sharedCount})
             </option>
           </select>
         </div>
@@ -817,7 +830,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
               </div>
               <div>
                 <dt className="text-xs text-slate-500">ผู้ครอบครอง</dt>
-                <dd className="mt-0.5 break-words text-slate-700">{asset.current_holder || "-"}</dd>
+                <dd className="mt-0.5 break-words text-slate-700">{holderLabel(asset)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-slate-500">Location</dt>
@@ -965,8 +978,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
 
                 {/* ผู้ครอบครองปัจจุบัน */}
                 <td className="px-5 py-5 text-slate-700">
-                  {asset.current_holder ||
-                    "-"}
+                  {holderLabel(asset)}
                 </td>
 
                 {/* สถานที่ */}

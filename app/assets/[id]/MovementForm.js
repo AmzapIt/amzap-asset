@@ -129,7 +129,7 @@ export default function MovementForm({
                   (assetStatus === "In Stock" && String(currentLocationId) === String(itStockLocationId) && String(location.id) !== String(itStockLocationId))
                 }
               >
-                {[location.name, location.building, location.floor, location.room]
+                {[location.label ?? location.name, location.building, location.floor, location.room]
                   .filter(Boolean)
                   .join(" / ")}
                 {!location.is_active ? " (Inactive)" : ""}

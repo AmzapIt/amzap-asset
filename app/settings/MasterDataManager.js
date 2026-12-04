@@ -81,16 +81,23 @@ function MasterTable({ kind, title, canEdit }) {
     return () => window.removeEventListener("keydown", close);
   }, [editor, busy]);
 
+  // สถานที่: ห้องอยู่ใต้สาขา (parent_id) แสดงต่อจากสาขาของตัวเอง
+  const isLocations = kind === "locations";
+  const sites = rows.filter((row) => !row.parent_id);
+  const siteName = (id) => sites.find((site) => String(site.id) === String(id))?.name;
+  const labelOf = (row) => (row.parent_id ? `${siteName(row.parent_id) ?? ""} › ${row.name}` : row.name);
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((row) => (showInactive || row.is_active) &&
-      (!term || Object.keys(config.fields).some((field) => String(row[field] ?? "").toLowerCase().includes(term))));
+      (!term || [...Object.keys(config.fields).map((field) => row[field]), row.label]
+        .some((value) => String(value ?? "").toLowerCase().includes(term))));
   }, [rows, search, showInactive, config]);
   const inactiveCount = rows.filter((row) => !row.is_active).length;
 
   function open(row) {
     const fields = Object.fromEntries(Object.keys(config.fields).map((field) => [field, row?.[field] ?? ""]));
-    const next = { ...fields, is_active: row ? row.is_active : true, ...(row ? { id: String(row.id) } : {}) };
+    const next = { ...fields, is_active: row ? row.is_active : true, ...(row ? { id: String(row.id) } : {}),
+      ...(isLocations ? { parent_id: row?.parent_id == null ? "" : String(row.parent_id) } : {}) };
     setEditor(next);
     setOriginal(row ?? null);
     setError("");
@@ -110,8 +117,9 @@ function MasterTable({ kind, title, canEdit }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
       const saved = { ...data.row, usage: original?.usage ?? [] };
+      if (isLocations) saved.label = labelOf(saved);
       setRows((previous) => [...previous.filter((row) => String(row.id) !== String(saved.id)), saved]
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), "th")));
+        .sort((a, b) => String(a.label ?? a.name).localeCompare(String(b.label ?? b.name), "th")));
       setEditor(null);
       setMessage(`บันทึก "${saved.name}" แล้ว`);
     } catch (e) {
@@ -160,7 +168,13 @@ function MasterTable({ kind, title, canEdit }) {
           <tbody className="divide-y divide-slate-100">
             {visible.map((row) => (
               <tr key={row.id} className={row.is_active ? "hover:bg-slate-50" : "bg-slate-50/60 text-slate-500"}>
-                {config.listFields.map((field) => <td key={field.key} className="px-3 py-2">{row[field.key] || <span className="text-slate-300">-</span>}</td>)}
+                {config.listFields.map((field) => (
+                  <td key={field.key} className={`px-3 py-2 ${isLocations && field.key === "name" && row.parent_id ? "pl-8" : ""}`}>
+                    {isLocations && field.key === "name" && row.parent_id && <span aria-hidden="true" className="mr-1 text-slate-400">└</span>}
+                    {row[field.key] || <span className="text-slate-300">-</span>}
+                    {isLocations && field.key === "name" && !row.parent_id && sites.length < rows.length && <span className="ml-2 text-xs text-slate-400">สาขา</span>}
+                  </td>
+                ))}
                 <td className="whitespace-nowrap px-3 py-2 text-slate-600">{usageText(row.usage)}</td>
                 <td className="whitespace-nowrap px-3 py-2"><Status active={row.is_active} /></td>
                 {canEdit && <td className="px-3 py-2 text-right"><button type="button" onClick={() => open(row)} className="font-medium text-blue-700 hover:underline">แก้ไข</button></td>}
@@ -174,7 +188,7 @@ function MasterTable({ kind, title, canEdit }) {
           <li key={row.id} className="rounded-xl border border-slate-200 p-3 text-sm">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold text-slate-900">{row.name}</p>
+                <p className="font-semibold text-slate-900">{isLocations ? labelOf(row) : row.name}</p>
                 <p className="text-slate-500">{config.listFields.filter((f) => f.key !== "name" && row[f.key]).map((f) => row[f.key]).join(" · ")}</p>
                 <p className="mt-1 text-xs text-slate-500">ใช้งานอยู่: {usageText(row.usage)}</p>
               </div>
@@ -200,6 +214,18 @@ function MasterTable({ kind, title, canEdit }) {
               <button type="button" onClick={() => setEditor(null)} disabled={busy} className="rounded-lg px-2 py-1 text-xl text-slate-500 hover:bg-slate-100" aria-label="ปิด">✕</button>
             </div>
             <div className="mt-5 space-y-4">
+              {isLocations && (
+                <label className="block text-sm font-medium text-slate-700">
+                  อยู่ในสาขา
+                  <select className={inputClass} value={editor.parent_id ?? ""} onChange={(e) => setEditor({ ...editor, parent_id: e.target.value })}>
+                    <option value="">ไม่มี (เป็นสาขา / สถานที่หลัก)</option>
+                    {sites.filter((site) => site.is_active && String(site.id) !== String(editor.id ?? "")).map((site) => (
+                      <option key={site.id} value={site.id}>{site.name}</option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-slate-500">เลือกสาขาเมื่อเป็นห้อง เช่น ห้องประชุม ห้อง Server · ใช้กับ Asset ส่วนกลาง</span>
+                </label>
+              )}
               {Object.entries(config.fields).map(([field, max]) => {
                 const required = field === "name" || (kind === "asset_types" && field === "prefix");
                 const props = {

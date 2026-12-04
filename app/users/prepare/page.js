@@ -18,7 +18,7 @@ export default async function PrepareEmployeePage() {
     query(`SELECT s.id::text,t.name AS accessory_type,s.brand,s.model,s.serial_number,s.available_quantity FROM public.accessory_stock_items s JOIN public.accessory_types t ON t.id=s.accessory_type_id WHERE t.is_active AND s.available_quantity>0 ORDER BY t.name,s.brand,s.model`),
     query("SELECT id::text,name,prefix FROM public.asset_types WHERE is_active ORDER BY name"),
     query("SELECT id::text,site_code,name FROM public.asset_registration_sites WHERE is_active ORDER BY id"),
-    query("SELECT id::text,name FROM public.locations WHERE is_active AND NOT EXISTS (SELECT 1 FROM public.asset_inventory_settings s WHERE s.singleton=true AND s.it_stock_location_id=locations.id) ORDER BY id"),
+    query("SELECT id::text,public.location_label(id) AS name FROM public.locations WHERE is_active AND NOT EXISTS (SELECT 1 FROM public.asset_inventory_settings s WHERE s.singleton=true AND s.it_stock_location_id=locations.id) ORDER BY id"),
     query("SELECT id::text,name FROM public.departments WHERE is_active ORDER BY name"),
     query("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date::text AS today"),
     query(`SELECT a.id::text,a.asset_code,a.asset_name,a.brand,a.model,t.name AS type,tech.operating_system,tech.cpu,tech.ram_gb::text,tech.storage_gb::text FROM public.assets a JOIN public.asset_types t ON t.id=a.asset_type_id AND t.is_active LEFT JOIN public.asset_technical tech ON tech.asset_id=a.id ORDER BY a.asset_code`),

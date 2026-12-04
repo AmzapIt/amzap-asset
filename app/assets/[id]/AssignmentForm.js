@@ -18,8 +18,10 @@ export default function AssignmentForm({
   currentAssignedDate,
   users,
   locations,
+  departments = [],
   today,
   canWrite,
+  currentShared = false,
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -27,6 +29,9 @@ export default function AssignmentForm({
   const [condition, setCondition] = useState("ready");
   const [issueEmployeeId, setIssueEmployeeId] = useState("");
   const [issueLocationId, setIssueLocationId] = useState("");
+  // employee = เบิกให้พนักงาน · shared = ติดตั้งเป็น Asset ส่วนกลาง (ไม่มีผู้ถือ)
+  const [target, setTarget] = useState("employee");
+  const shared = target === "shared";
   const legacyReturn = !currentId && assetStatus === "In Use";
   const returning = Boolean(currentId) || legacyReturn;
   const canAssign =
@@ -43,6 +48,10 @@ export default function AssignmentForm({
   const destinationLocations = locations.filter(
     (location) => String(location.id) !== String(itStockLocationId),
   );
+  // ห้องแสดงใต้สาขาของตัวเอง: "Amzap โรงงาน 2" แล้วตามด้วย "Amzap โรงงาน 2 › ห้องประชุม"
+  const locationOptions = [...destinationLocations].sort((a, b) =>
+    String(a.label ?? a.name).localeCompare(String(b.label ?? b.name), "th"));
+  const activeDepartments = departments.filter((department) => department.is_active);
   const activeUsers = users.filter((user) => user.is_active);
 
   if (!canWrite) {
@@ -62,16 +71,22 @@ export default function AssignmentForm({
     event.preventDefault();
     if (busy) return;
     const fields = Object.fromEntries(new FormData(event.currentTarget));
-    const employeeField = legacyReturn ? "returnedByUserId" : action === "assign" ? "assignedTo" : null;
+    const employeeField = legacyReturn ? "returnedByUserId" : action === "assign" && !shared ? "assignedTo" : null;
     if (employeeField && !fields[employeeField]) {
       setMessage("กรุณาเลือกพนักงานก่อนบันทึก");
       return;
     }
+    if (action === "assign" && !fields.locationId) {
+      setMessage(shared ? "กรุณาเลือกสถานที่ติดตั้ง" : "กรุณาเลือก Location ปลายทาง");
+      return;
+    }
     if (!window.confirm(returning
-      ? `ยืนยันรับคืนเข้าคลัง IT เป็น${condition === "ready" ? " In Stock" : " Repair"}? Asset Owner จะถูกล้างอัตโนมัติ`
+      ? `ยืนยัน${currentShared ? "ถอด Asset ส่วนกลาง" : "รับคืน"}เข้าคลัง IT เป็น${condition === "ready" ? " In Stock" : " Repair"}?${currentShared ? "" : " Asset Owner จะถูกล้างอัตโนมัติ"}`
       : canMarkReady
         ? "ยืนยันว่าเครื่องซ่อมเสร็จและพร้อมเบิก?"
-        : "ยืนยันเบิก Asset ให้พนักงาน? Asset Owner จะเปลี่ยนเป็นผู้รับอัตโนมัติ")) return;
+        : shared
+          ? "ยืนยันติดตั้งเป็น Asset ส่วนกลาง? เครื่องจะไม่มีผู้ถือ"
+          : "ยืนยันเบิก Asset ให้พนักงาน? Asset Owner จะเปลี่ยนเป็นผู้รับอัตโนมัติ")) return;
 
     setBusy(true);
     setMessage("");
@@ -82,6 +97,7 @@ export default function AssignmentForm({
         body: JSON.stringify({
           ...fields,
           action,
+          ...(action === "assign" ? { target } : {}),
           expectedAssignmentId: currentId,
         }),
       });
@@ -98,14 +114,30 @@ export default function AssignmentForm({
   return (
     <form onSubmit={submit} className="my-6 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5">
       <h3 className="font-semibold text-slate-800">
-        {returning ? "รับคืนเข้าคลัง IT" : canMarkReady ? "ซ่อมเสร็จ · พร้อมเบิก" : "เบิกให้พนักงานจากคลัง IT"}
+        {returning ? (currentShared ? "ถอด Asset ส่วนกลางเข้าคลัง IT" : "รับคืนเข้าคลัง IT") : canMarkReady ? "ซ่อมเสร็จ · พร้อมเบิก" : "มอบ Asset จากคลัง IT"}
       </h3>
+      {!returning && !canMarkReady && (
+        <fieldset className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <legend className="mb-1 font-medium">มอบให้</legend>
+          {[["employee", "พนักงาน"], ["shared", "ใช้งานส่วนกลาง"]].map(([value, label]) => (
+            <label key={value} className="flex items-center gap-2">
+              <input type="radio" name="targetChoice" checked={target === value}
+                onChange={() => { setTarget(value); setIssueLocationId(""); setMessage(""); }} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <p className="text-sm text-slate-600">
         {returning
-          ? "รับคืนครั้งเดียว ระบบปิด Assignment ย้ายเข้าคลัง IT และล้าง Asset Owner โดยเก็บผู้ส่งคืน เหตุผล และสภาพเครื่อง"
+          ? currentShared
+            ? "ถอดออกจากจุดติดตั้ง ระบบปิดการใช้งานส่วนกลางและย้ายเข้าคลัง IT โดยเก็บเหตุผลและสภาพเครื่อง"
+            : "รับคืนครั้งเดียว ระบบปิด Assignment ย้ายเข้าคลัง IT และล้าง Asset Owner โดยเก็บผู้ส่งคืน เหตุผล และสภาพเครื่อง"
           : canMarkReady
             ? "บันทึกผลการซ่อมครั้งเดียว แล้วเปลี่ยนสถานะเป็น In Stock ในคลัง IT"
-            : "เลือกพนักงานและ Location ครั้งเดียว ระบบบันทึก Assignment และตั้ง Asset Owner เป็นผู้รับใหม่ รหัส Asset ไม่เปลี่ยน"}
+            : shared
+              ? "สำหรับของใช้ร่วมกัน เช่น ทีวีห้องประชุม ปริ้นเตอร์ส่วนกลาง หรือกล้อง เครื่องจะไม่มีผู้ถือ และไม่ขึ้นในใบคืนหรือใบตรวจยืนยันของใคร"
+              : "เลือกพนักงานและ Location ครั้งเดียว ระบบบันทึก Assignment และตั้ง Asset Owner เป็นผู้รับใหม่ รหัส Asset ไม่เปลี่ยน"}
       </p>
       {legacyReturn && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
@@ -164,9 +196,37 @@ export default function AssignmentForm({
               name="returnReason"
               maxLength={1000}
               rows={3}
-              placeholder="เช่น พนักงานลาออก เปลี่ยนเครื่อง หรือย้ายตำแหน่ง"
+              placeholder={currentShared ? "เช่น ย้ายออกจากห้อง เสีย หรือเปลี่ยนเครื่องใหม่" : "เช่น พนักงานลาออก เปลี่ยนเครื่อง หรือย้ายตำแหน่ง"}
               className={inputClass}
             />
+          </label>
+        </div>
+      ) : shared ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="block text-sm font-medium">
+            สถานที่ติดตั้ง <span className="text-red-600">*</span>
+            <select required name="locationId" className={inputClass} value={issueLocationId} onChange={(event) => setIssueLocationId(event.target.value)}>
+              <option value="">เลือกสถานที่</option>
+              {locationOptions.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {[location.label ?? location.name, location.building, location.floor].filter(Boolean).join(" / ")}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs font-normal text-slate-500">ห้องเพิ่มได้ที่ ตั้งค่าระบบ → Master Data → สถานที่ (เลือกช่อง “อยู่ในสาขา”)</span>
+          </label>
+          <label className="block text-sm font-medium">
+            แผนกที่ดูแล
+            <select name="departmentId" className={inputClass} defaultValue="">
+              <option value="">ไม่ระบุ</option>
+              {activeDepartments.map((department) => (
+                <option key={department.id} value={department.id}>{department.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium md:col-span-2">
+            หมายเหตุ
+            <textarea name="assignmentNotes" maxLength={10000} rows={3} placeholder="เช่น ติดผนังด้านหน้าห้อง" className={inputClass} />
           </label>
         </div>
       ) : (
@@ -189,10 +249,10 @@ export default function AssignmentForm({
           <label className="block text-sm font-medium">
             Location ปลายทาง <span className="text-red-600">*</span>
             <select required name="locationId" className={inputClass} value={issueLocationId} onChange={(event) => setIssueLocationId(event.target.value)}>
-              <option value="">เลือก Location</option>
-              {destinationLocations.map((location) => (
+              <option value="">เลือกสถานที่</option>
+              {locationOptions.map((location) => (
                 <option key={location.id} value={location.id}>
-                  {[location.name, location.building, location.floor].filter(Boolean).join(" / ")}
+                  {[location.label ?? location.name, location.building, location.floor].filter(Boolean).join(" / ")}
                 </option>
               ))}
             </select>
@@ -205,10 +265,10 @@ export default function AssignmentForm({
         </div>
       )}
       <button
-        disabled={busy || (returning ? legacyReturn && users.length === 0 : canMarkReady ? false : activeUsers.length === 0 || destinationLocations.length === 0)}
+        disabled={busy || (returning ? legacyReturn && users.length === 0 : canMarkReady ? false : (!shared && activeUsers.length === 0) || destinationLocations.length === 0)}
         className="rounded-lg bg-slate-900 px-4 py-2.5 font-medium text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? "กำลังบันทึก…" : returning ? "รับคืนเข้าคลัง IT" : canMarkReady ? "บันทึกว่าพร้อมเบิก" : "เบิกให้พนักงาน"}
+        {busy ? "กำลังบันทึก…" : returning ? (currentShared ? "ถอดเข้าคลัง IT" : "รับคืนเข้าคลัง IT") : canMarkReady ? "บันทึกว่าพร้อมเบิก" : shared ? "ติดตั้งเป็น Asset ส่วนกลาง" : "เบิกให้พนักงาน"}
       </button>
       <p role="status" aria-live="polite" className="text-sm text-slate-700">{message}</p>
     </form>

@@ -74,8 +74,6 @@ export async function GET(request, { params }) {
       );
     }
 
-    await logAction({ category: "employee", action: "แก้ไขข้อมูลพนักงาน", employeeId: id,
-      detail: `แก้ ${Object.keys(body ?? {}).join(", ")}` });
     return Response.json({
       success: true,
       user: result.rows[0],
@@ -363,6 +361,8 @@ export async function PATCH(request, { params }) {
       );
     }
 
+    await logAction({ category: "employee", action: "แก้ไขข้อมูลพนักงาน", employeeId: id,
+      detail: `แก้ ${Object.keys(body ?? {}).join(", ")}` });
     return Response.json({
       success: true,
       user: result.rows[0],

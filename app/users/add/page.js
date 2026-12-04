@@ -349,7 +349,7 @@ export default function AddUserPage() {
 
                 {locations.map((location) => (
                   <option key={location.id} value={String(location.id)}>
-                    {location.name}
+                    {location.label ?? location.name}
                   </option>
                 ))}
               </select>

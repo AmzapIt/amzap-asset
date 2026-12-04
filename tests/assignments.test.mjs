@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { AssignmentError, changeAssignment } from "../lib/assignments.js";
 
-function createPool({ status = "In Stock", locationId = "9", ownerId = null, current = null, latest = null } = {}) {
+function createPool({ status = "In Stock", locationId = "9", ownerId = null, current = null, latest = null, departmentActive = true } = {}) {
   const calls = [];
   const client = {
     async query(sql, values) {
@@ -23,6 +23,7 @@ function createPool({ status = "In Stock", locationId = "9", ownerId = null, cur
         return { rows: [{ id: "2", department_id: "3" }], rowCount: 1 };
       }
       if (sql.startsWith("SELECT id FROM public.locations")) return { rows: [{ id: "4" }], rowCount: 1 };
+      if (sql.startsWith("SELECT id FROM public.departments")) return { rows: departmentActive ? [{ id: "5" }] : [], rowCount: departmentActive ? 1 : 0 };
       if (sql.startsWith("INSERT INTO public.asset_assignments")) {
         return { rows: [{ id: "10", asset_id: "1", assigned_to: "2" }], rowCount: 1 };
       }
@@ -65,7 +66,7 @@ test("return records reason, condition and receiving IT account, then moves to s
   const pool = createPool({ status: "In Use", locationId: "4", ownerId: "2", current });
   const result = await changeAssignment("1", returned, "7", pool);
   // คืนผู้ส่งคืนไว้ให้ Log การใช้งานบันทึกชื่อพนักงาน
-  assert.deepEqual(result, { returned_by_user_id: "2" });
+  assert.deepEqual(result, { returned_by_user_id: "2", shared: false });
   assert.ok(pool.calls.some((call) =>
     call.sql.startsWith("UPDATE public.assets SET status=$2") &&
     call.sql.includes("asset_owner_id=NULL") && call.values[1] === "In Stock" && call.values[2] === "9",
@@ -188,4 +189,41 @@ test("an issue not yet handed over can be returned on its handover date only", a
     changeAssignment("1", { ...returned, date: "2026-10-06" }, "7", createPool({ status: "In Use", locationId: "4", current: ahead })),
     (error) => error instanceof AssignmentError && error.message.includes("Future"),
   );
+});
+
+// Asset ส่วนกลาง (migration 040): มอบให้สถานที่ ไม่มีพนักงานผู้ถือ
+const sharedInstall = { action: "assign", target: "shared", date: "2026-10-01", locationId: "4", departmentId: "5", expectedAssignmentId: null };
+
+test("shared install needs no employee, keeps no owner and records the responsible department", async () => {
+  const pool = createPool();
+  await changeAssignment("1", sharedInstall, "7", pool);
+  const insert = pool.calls.find((call) => call.sql.startsWith("INSERT INTO public.asset_assignments"));
+  assert.deepEqual(insert.values.slice(1, 4), [null, "5", "4"]);
+  assert.equal(insert.values[6], "shared");
+  assert.equal(pool.calls.some((call) => call.sql.includes('FROM public."user"')), false);
+  const update = pool.calls.find((call) => call.sql.startsWith("UPDATE public.assets SET status='In Use'"));
+  assert.deepEqual(update.values, ["1", "4", null]);
+  const audit = pool.calls.find((call) => call.sql.startsWith("INSERT INTO public.asset_audit_logs"));
+  assert.equal(JSON.parse(audit.values[3]).assignment_type, "shared");
+});
+
+test("shared install works without a department but rejects an inactive one", async () => {
+  const pool = createPool();
+  await changeAssignment("1", { ...sharedInstall, departmentId: "" }, "7", pool);
+  assert.equal(pool.calls.find((call) => call.sql.startsWith("INSERT INTO public.asset_assignments")).values[2], null);
+  await assert.rejects(changeAssignment("1", sharedInstall, "7", createPool({ departmentActive: false })), /แผนก/);
+});
+
+test("shared install still requires a location outside IT stock and rejects unknown targets", async () => {
+  await assert.rejects(changeAssignment("1", { ...sharedInstall, locationId: "9" }, "7", createPool()), /สถานที่ติดตั้ง/);
+  await assert.rejects(changeAssignment("1", { ...sharedInstall, locationId: undefined }, "7", createPool()), AssignmentError);
+  await assert.rejects(changeAssignment("1", { ...sharedInstall, target: "room" }, "7", createPool()), /ประเภทการมอบ/);
+});
+
+test("removing a shared asset returns it to stock with no employee returner", async () => {
+  const pool = createPool({ status: "In Use", locationId: "4", current: { id: "11", assigned_to: null, assignment_type: "shared", assigned_date: "2026-09-20" } });
+  const result = await changeAssignment("1", { ...returned, expectedAssignmentId: "11" }, "7", pool);
+  assert.deepEqual(result, { returned_by_user_id: null, shared: true });
+  const receipt = pool.calls.find((call) => call.sql.includes("INSERT INTO public.asset_stock_receipts"));
+  assert.equal(receipt.values[3], null);
 });

@@ -4,6 +4,7 @@ import {
 } from "@/lib/assignments";
 
 import { requireWrite } from "@/lib/access";
+import { query } from "@/lib/db";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 
@@ -61,10 +62,16 @@ export async function POST(request, { params }) {
   try {
     const session = await auth();
     const assignment = await changeAssignment(id, body, String(session.user.id));
-    const ASSIGN_ACTIONS = { assign: "มอบ Asset ให้พนักงาน", return: "รับคืน Asset เข้าคลัง IT", ready: "ซ่อมเสร็จ พร้อมใช้งาน" };
+    const shared = body.action === "assign" ? body.target === "shared" : assignment?.shared === true;
+    const ASSIGN_ACTIONS = shared
+      ? { assign: "ติดตั้งเป็น Asset ส่วนกลาง", return: "ถอด Asset ส่วนกลางเข้าคลัง IT" }
+      : { assign: "มอบ Asset ให้พนักงาน", return: "รับคืน Asset เข้าคลัง IT", ready: "ซ่อมเสร็จ พร้อมใช้งาน" };
+    const place = body.action === "assign"
+      ? (await query("SELECT public.location_label($1::bigint) AS label", [body.locationId]).catch(() => null))?.rows?.[0]?.label
+      : null;
     await logAction({ category: "asset", action: ASSIGN_ACTIONS[body.action] ?? "เปลี่ยนผู้ถือ Asset", assetId: id,
-      employeeId: body.action === "assign" ? body.assignedTo : assignment?.returned_by_user_id ?? body.returnedByUserId,
-      detail: [body.date, body.returnReason || body.readyReason || body.assignmentNotes,
+      employeeId: shared ? null : body.action === "assign" ? body.assignedTo : assignment?.returned_by_user_id ?? body.returnedByUserId,
+      detail: [body.date, shared && place ? `ส่วนกลาง · ${place}` : null, body.returnReason || body.readyReason || body.assignmentNotes,
         body.action === "return" ? (body.returnCondition === "repair" ? "ส่งซ่อม" : "พร้อมใช้") : null].filter(Boolean).join(" · "),
       accountId: String(session.user.id) });
 
