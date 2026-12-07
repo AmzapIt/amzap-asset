@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { workflowPageAccount } from '@/lib/asset-workflow-api';
-import { getRequisition } from '@/lib/asset-requisitions';
+import { getRequisition, getRequisitionIssueStock, isAccessory } from '@/lib/asset-requisitions';
+import AccessoryIssuePanel from './AccessoryIssuePanel';
 import { AssetWorkflowError } from '@/lib/asset-scan';
 import { ReportLoadError } from '../../ReportsShell';
 import PrintButton from './PrintButton';
@@ -14,8 +15,11 @@ export const metadata = { title: 'AMZAP - ใบขอเบิก / เปล�
 export default async function RequisitionDocumentPage({ params }) {
   const account = await workflowPageAccount();
   const { id } = await params;
-  let request;
-  try { request = await getRequisition(id); }
+  let request, stock;
+  try {
+    request = await getRequisition(id);
+    stock = await getRequisitionIssueStock(request);
+  }
   catch (error) {
     if (error instanceof AssetWorkflowError && [400, 404].includes(error.status)) notFound();
     console.error('Requisition document load failed', error);
@@ -23,6 +27,8 @@ export default async function RequisitionDocumentPage({ params }) {
   }
   const number = requisitionNumber(request);
   const pdfUrl = `/api/asset-requisitions/${request.id}/pdf`;
+  const accessoryLines = request.items.map((item, index) => ({ ...item, index })).filter(isAccessory);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6">
       <div className="mx-auto max-w-5xl space-y-5">
@@ -38,8 +44,13 @@ export default async function RequisitionDocumentPage({ params }) {
           </Link>}
           <PrintButton pdfUrl={pdfUrl} />
           <p className="text-sm text-slate-600">เปิด PDF แล้วเลือกพิมพ์บนกระดาษ A4 แนวตั้ง สเกล 100% หากมือถือไม่แสดงตัวอย่าง ให้เปิดหรือดาวน์โหลด PDF จากปุ่มด้านบน</p>
-          <p className="text-sm text-amber-800">เป็นเอกสารคำขอเท่านั้น การเปิดหรือพิมพ์ซ้ำไม่สร้างคำขอใหม่ ไม่เปลี่ยนเจ้าของ และไม่ตัดคลัง</p>
+          <p className="text-sm text-amber-800">
+            การเปิดหรือพิมพ์ซ้ำไม่สร้างคำขอใหม่ ไม่เปลี่ยนเจ้าของ และไม่ตัดคลัง
+            {accessoryLines.length > 0 && ' · Accessory ตัดคลังเมื่อกด "จ่าย" ด้านล่างเท่านั้น'}
+          </p>
         </section>
+        {accessoryLines.length > 0 && <AccessoryIssuePanel requisitionId={request.id} lines={accessoryLines}
+          issues={request.issues} stock={stock} canWrite={account.canWrite} today={today} />}
         <iframe src={pdfUrl} title={`ตัวอย่างเอกสาร ${number}`}
           className="hidden h-[1100px] w-full rounded-xl border border-slate-200 bg-white md:block" />
         {request.revisions.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -29,7 +29,7 @@ export default async function EditRequisitionPage({ params }) {
       description="แก้ไขข้อมูลเอกสารได้ โดยระบบเก็บประวัติฉบับก่อนหน้า และไม่เปลี่ยนสถานะ Asset จริง">
       <Link href={`/reports/requisitions/${id}`} className="text-blue-700 hover:underline">← กลับไปดูเอกสาร</Link>
       <RequisitionForm {...options} initialUserId={request.request_payload?.userId || ''}
-        initialRequest={request} today={today} />
+        initialRequest={request} today={today} issuedKeys={request.issues.map((issue) => issue.item_key)} />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-bold">ประวัติการแก้ไข</h2>
         {!request.revisions.length
@@ -43,7 +43,8 @@ export default async function EditRequisitionPage({ params }) {
                 <p>เหตุผล: {revision.reason} · เจ้าหน้าที่ IT: {revision.it_staff_name}</p>
                 {revision.items.map((item, index) => (
                   <p key={index} className="text-slate-600">
-                    {item.name} × {item.quantity}
+                    {item.category === 'accessory' && 'Accessory · '}{item.name} × {item.quantity}
+                    {item.returnedAccessoryLabel && ` · คืน ${item.returnedAccessoryLabel}`}
                     {item.returnedAssetCode && ` · คืน ${item.returnedAssetCode}`}
                     {(item.replacementAssetCode || item.originalAssetCode) && ` · ทดแทน ${item.replacementAssetCode || item.originalAssetCode}`}
                   </p>
