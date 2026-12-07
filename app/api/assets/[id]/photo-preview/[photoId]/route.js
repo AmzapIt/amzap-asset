@@ -9,15 +9,17 @@ import {
   readLocalAssetPhoto,
 } from "@/lib/local-asset-photos";
 import { downloadSupabasePhoto, isSupabaseAssetPhotoUrl } from "@/lib/supabase-storage";
+import { photoPreviewSize } from "@/lib/asset-photo-links";
 
 export const runtime = "nodejs";
 
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
   try {
     await workflowAccount();
     const parameters = await params;
     const assetId = workflowId(parameters.id);
     const photoId = workflowId(parameters.photoId);
+    const size = photoPreviewSize(new URL(request.url).searchParams.get("size"));
     const photo = (await query(
       `SELECT storage_path FROM public.asset_documents
        WHERE id=$1 AND asset_id=$2 AND document_type='Asset Photo' LIMIT 1`,
@@ -40,8 +42,8 @@ export async function GET(_request, { params }) {
 
     const preview = await sharp(original, { limitInputPixels: 50_000_000 })
       .rotate()
-      .resize(384, 384, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 72, effort: 4 })
+      .resize(size, size, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: size > 384 ? 82 : 72, effort: 4 })
       .toBuffer();
 
     return new Response(new Uint8Array(preview), {

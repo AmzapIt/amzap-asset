@@ -2,12 +2,13 @@ import AssignmentForm from "./AssignmentForm";
 import MovementForm from "./MovementForm";
 import AssetActivity from "../AssetActivity";
 import AssetPhotoLinks from "./AssetPhotoLinks";
+import AssetPhotoGallery from "./AssetPhotoGallery";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { query } from "@/lib/db";
 import { formatUserDisplayName } from "@/lib/user-display";
-import { isViewableAssetDocumentUrl } from "@/lib/asset-photo-links";
+import { isViewableAssetDocumentUrl, orderAssetPhotos } from "@/lib/asset-photo-links";
 
 // ใช้ Node.js เพราะหน้านี้เชื่อม PostgreSQL ผ่าน pg
 export const runtime = "nodejs";
@@ -421,14 +422,13 @@ export default async function AssetDetailPage({ params }) {
     vendorMap,
   } = data;
 
-  const photoLinks = (documents ?? [])
+  const photoLinks = orderAssetPhotos((documents ?? [])
     .filter((doc) => doc.document_type === "Asset Photo" && isViewableAssetDocumentUrl(doc.storage_path))
-    .sort((a, b) => Number(Boolean(b.is_primary_photo)) - Number(Boolean(a.is_primary_photo)))
     .map((doc) => ({
       id: String(doc.id),
       url: doc.storage_path,
       isPrimary: Boolean(doc.is_primary_photo),
-    }));
+    })));
 
   const [activeUsers, availableLocations, availableDepartments, databaseDate, itStockSettings] = await Promise.all([
     query(
@@ -610,6 +610,8 @@ export default async function AssetDetailPage({ params }) {
         {/* ================= GENERAL ================= */}
         <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-6">
           <h2 className="mb-6 text-lg font-semibold">General Information</h2>
+          <AssetPhotoGallery key={photoLinks.map((photo) => photo.id).join("-")} assetId={String(asset.id)}
+            assetCode={asset.asset_code} photos={photoLinks} canWrite={canWrite} />
 
           <InfoGrid
             rows={[

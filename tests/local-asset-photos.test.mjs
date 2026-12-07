@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { isViewableAssetDocumentUrl, shouldMakePrimaryPhoto } from "../lib/asset-photo-links.js";
+import { isViewableAssetDocumentUrl, orderAssetPhotos, photoPreviewSize, shouldMakePrimaryPhoto } from "../lib/asset-photo-links.js";
 import { googleDriveFileIdFromUrl } from "../lib/google-drive.js";
 import {
   assetPhotoStorageMode,
@@ -67,4 +67,13 @@ test("local photo can be saved, read and removed outside the project", async () 
       await rm(root, { recursive: true, force: true });
     }
   }
+});
+
+test("detail gallery shows the primary photo first, then the others oldest to newest; large previews are capped at 1600px", () => {
+  const photos = [{ id: "12", isPrimary: false }, { id: "9", isPrimary: false }, { id: "15", isPrimary: true }, { id: "10", isPrimary: false }];
+  assert.deepEqual(orderAssetPhotos(photos).map((photo) => photo.id), ["15", "9", "10", "12"]);
+  assert.equal(photos[0].id, "12", "input is not mutated");
+  assert.equal(photoPreviewSize("large"), 1600);
+  assert.equal(photoPreviewSize(null), 384);
+  assert.equal(photoPreviewSize("huge"), 384);
 });
