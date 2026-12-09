@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 const validId = (v) => typeof v === "string" && /^[1-9]\d{0,18}$/.test(v) && BigInt(v) <= 9223372036854775807n;
 
 // GET /api/users/:id/return-form
-// ใบคืนทรัพย์สินแบบกรอกมือ จากของที่พนักงาน Active ถืออยู่ตอนนี้ (อ่านอย่างเดียว)
+// ใบคืนทรัพย์สินแบบกรอกมือ จากของที่พนักงานถืออยู่ตอนนี้ (อ่านอย่างเดียว)
+// พิมพ์ได้ทั้งพนักงาน Active และ Inactive เพื่อตามของที่ยังค้างหลังลาออกหรือปิดสถานะ
 export async function GET(request, { params }) {
   const denied = await requireWrite(request);
   if (denied) return denied;
@@ -24,7 +25,6 @@ export async function GET(request, { params }) {
     if (!validId(id)) return Response.json({ error: "Invalid ID" }, { status: 400 });
     const employee = await getRecipient(id);
     if (!employee) return Response.json({ error: "ไม่พบพนักงาน" }, { status: 404 });
-    if (!employee.is_active) return Response.json({ error: "พนักงานคนนี้ปิดสถานะแล้ว" }, { status: 400 });
     const [assets, accessories, itSignerName] = await Promise.all([getReportAssets(), getCurrentAccessories(id), getItSignerName()]);
     const held = assets.filter((asset) => asset.current_holder_id === id);
     const accountId = (await auth())?.user?.id ?? null;

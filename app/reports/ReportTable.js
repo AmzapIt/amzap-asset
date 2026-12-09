@@ -13,6 +13,8 @@ export default function ReportTable({
   filterField,
   filterLabel,
   filterOptions,
+  // ค่าเริ่มต้นของตัวกรอง ("" = ทั้งหมด)
+  initialFilter = "",
   linkField,
   linkLabel,
   linkTargetField,
@@ -24,7 +26,7 @@ export default function ReportTable({
   extraLinkSuffix = "",
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialFilter);
   const visibleRows = useMemo(() => rows.filter((row) => {
     const matchesFilter = !filter || row[filterField] === filter;
     const matchesSearch = !search || Object.values(row).some((value) =>
