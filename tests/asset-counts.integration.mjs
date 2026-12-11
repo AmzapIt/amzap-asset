@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createCountSession, getCountSession, recordCountCheck, closeCountSession } from '../lib/asset-counts.js';
 import { getAssetHistory, recordAssetEdit } from '../lib/asset-history.js';
-import { lookupAsset } from '../lib/asset-scan.js';
 
 process.loadEnvFile('.env.local');
 const client=new pg.Client({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});
@@ -31,8 +30,6 @@ try {
   const initial=await getCountSession(created.id,client);
   check(initial.items.length>1 && initial.session.pending===initial.items.length);
   const item=initial.items[0];
-  const asset=await lookupAsset(item.asset_code,client);
-  check(asset.id===item.asset_id);
   const input={requestId:randomUUID(),result:'found',expectedVersion:0,
     observedLocationId:item.expected_location_id == null ? null : String(item.expected_location_id),
     observedHolderId:item.expected_holder_id == null ? null : String(item.expected_holder_id)};

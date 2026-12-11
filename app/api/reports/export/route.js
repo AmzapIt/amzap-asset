@@ -29,6 +29,10 @@ export async function POST(request) {
     return Response.json({error:"เลือกรายการให้ถูกต้อง: ใบส่งมอบไม่เกิน 7, PDF ไม่เกิน 500, Excel ไม่เกิน 5,000 รายการ"},{status:400});
   // whitelist ช่องฟอร์มและจำกัดความยาวก่อนนำไปจัดหน้า PDF
   // ตรวจวันที่ทั้งรูปแบบและวันจริง เช่น 30 กุมภาพันธ์ต้องไม่ผ่าน
+  // preview=true: ใบรับมอบฉบับตัวอย่าง ไม่ออกเลข ไม่บันทึก log (ให้ตรวจก่อนออกเอกสารจริง)
+  if(body.preview!==undefined&&(typeof body.preview!=="boolean"||(body.preview&&body.format!=="handover")))
+    return Response.json({error:"ข้อมูลคำขอไม่ถูกต้อง"},{status:400});
+  const preview=body.preview===true;
   const form={};
   if(body.format==="handover") {
     if(!validId(body.recipientId))return Response.json({error:"กรุณาเลือกพนักงานผู้รับมอบ"},{status:400});
@@ -79,6 +83,11 @@ export async function POST(request) {
       // จึงไม่มีข้อมูล Accessory จาก Browser ปะปนในเอกสาร
       const accessories=await getCurrentAccessories(body.recipientId);
       if(!rows.length&&!accessories.length)return Response.json({error:"พนักงานไม่มี Asset หรือ Accessory สำหรับสร้างเอกสาร"},{status:400});
+      if(preview){
+        buffer=await handoverPdf(rows,recipient,form,accessories,{preview:true});
+        filename=`ตัวอย่าง-${handoverFilename(recipient,"HO")}`;
+        return new Response(new Uint8Array(buffer),{headers:{"Content-Type":"application/pdf","Content-Disposition":`inline; filename="AMZAP-preview.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+      }
       // ออกเลข HO บันทึก log และสร้าง PDF ใน transaction เดียว สร้างไม่สำเร็จ = ไม่เสียเลข
       const issued=await issueNumberedDocument(getDbPool(),"HO",{
         userId:body.recipientId,userName:formatUserDisplayName(recipient),assets:rows,accountId,

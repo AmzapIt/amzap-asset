@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { filenameFromContentDisposition } from "@/lib/export-filename";
 import { canSelectHandoverRecipient } from "@/lib/report-validation";
 import { locationFilterOptions, matchesLocation } from "@/lib/location-filter";
@@ -58,6 +58,16 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   const [busy, setBusy] = useState(false);
   const [issuedNo, setIssuedNo] = useState("");
   const [error, setError] = useState("");
+  // PDF ที่เปิดดูในหน้าก่อนดาวน์โหลด { url, filename, kind: "preview" | "issued" | "report" }
+  const [viewer, setViewer] = useState(null);
+
+  useEffect(() => () => { if (viewer) URL.revokeObjectURL(viewer.url); }, [viewer]);
+  useEffect(() => {
+    if (!viewer) return undefined;
+    const close = (event) => { if (event.key === "Escape") setViewer(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [viewer]);
 
   const statuses = useMemo(
     () => [...new Set(assets.map((asset) => asset.status).filter(Boolean))].sort(),
@@ -122,7 +132,17 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
     });
   }, [assets, form.kind, handoverSearch, recipient]);
 
-  async function download(format, ids) {
+  function saveFile(url, filename) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  // Excel ดาวน์โหลดทันที · PDF เปิดดูในหน้าก่อน แล้วค่อยกดดาวน์โหลด
+  async function createDocument(format, ids, { preview = false } = {}) {
     setBusy(true);
     setError("");
 
@@ -135,6 +155,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           ids,
           recipientId: recipient,
           form,
+          ...(preview ? { preview: true } : {}),
         }),
       });
 
@@ -143,18 +164,18 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
         throw new Error(data.error || "ไม่สามารถสร้างเอกสารได้");
       }
 
-      if (format === "handover") setIssuedNo(response.headers.get("X-Document-No") || "");
+      if (format === "handover" && !preview) setIssuedNo(response.headers.get("X-Document-No") || "");
       const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filenameFromContentDisposition(
+      const filename = filenameFromContentDisposition(
         response.headers.get("Content-Disposition"),
         `AMZAP-${format}.${format === "xlsx" ? "xlsx" : "pdf"}`,
       );
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (format === "xlsx") {
+        saveFile(url, filename);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } else {
+        setViewer({ url, filename, kind: preview ? "preview" : format === "handover" ? "issued" : "report" });
+      }
     } catch (downloadError) {
       setError(downloadError.message || "ไม่สามารถสร้างเอกสารได้");
     } finally {
@@ -193,8 +214,45 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
     });
   }
 
+  const handoverDisabled = busy || !recipient ||
+    (!handoverSelected.length && !recipientAccessories.length) || handoverSelected.length > 7;
+
   return (
     <div className="space-y-6">
+      {viewer && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/70 p-2 sm:p-6" role="dialog" aria-modal="true" aria-label="ตรวจเอกสารก่อนดาวน์โหลด">
+          <div className="flex flex-wrap items-center gap-2 rounded-t-xl bg-white px-4 py-3">
+            <p className="mr-auto min-w-0 text-sm">
+              {viewer.kind === "preview"
+                ? <span className="font-semibold text-red-700">ฉบับตัวอย่าง · ยังไม่ออกเลขเอกสาร</span>
+                : <span className="font-semibold text-slate-800">{viewer.filename}</span>}
+            </p>
+            {viewer.kind === "preview" ? (
+              <button type="button" disabled={busy}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                onClick={() => createDocument("handover", handoverSelected)}>
+                {busy ? "กำลังออกเอกสาร…" : "ถูกต้อง ออกเอกสารจริง"}
+              </button>
+            ) : (
+              <button type="button"
+                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => saveFile(viewer.url, viewer.filename)}>
+                ดาวน์โหลด
+              </button>
+            )}
+            <a href={viewer.url} target="_blank" rel="noopener noreferrer"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+              เปิดในแท็บใหม่
+            </a>
+            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
+              onClick={() => setViewer(null)}>
+              ปิด
+            </button>
+          </div>
+          {error && <p className="bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+          <iframe src={viewer.url} title="ตัวอย่างเอกสาร" className="min-h-0 w-full flex-1 rounded-b-xl bg-white" />
+        </div>
+      )}
       {view === "assets" && (
         <section className="space-y-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-6">
         <div>
@@ -341,7 +399,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           <button
             disabled={busy || !reportSelected.length}
             className="rounded-lg bg-emerald-700 px-4 py-3 text-white disabled:opacity-40"
-            onClick={() => download("xlsx", reportSelected)}
+            onClick={() => createDocument("xlsx", reportSelected)}
             type="button"
           >
             Export Excel
@@ -349,10 +407,10 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           <button
             disabled={busy || !reportSelected.length}
             className="rounded-lg bg-blue-700 px-4 py-3 text-white disabled:opacity-40"
-            onClick={() => download("pdf", reportSelected)}
+            onClick={() => createDocument("pdf", reportSelected)}
             type="button"
           >
-            Export PDF รายการ Asset
+            ดู PDF รายการ Asset
           </button>
         </div>
         </section>
@@ -532,7 +590,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
         )}
 
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          เลขที่เอกสาร: ระบบออกให้อัตโนมัติตอนสร้าง PDF (HO-ปี-ลำดับ) · เปิดซ้ำภายใน 10 นาทีด้วยรายการเดิมได้เลขเดิม
+          เลขที่เอกสาร: ระบบออกเลข (HO-ปี-ลำดับ) ตอนกด “ออกเอกสารใบรับมอบ” · “ดูตัวอย่าง” ไม่ออกเลข · ออกซ้ำภายใน 10 นาทีด้วยรายการเดิมได้เลขเดิม
           {issuedNo && <span className="ml-1 font-semibold text-emerald-700">· ออกล่าสุด {issuedNo}</span>}
         </p>
         <div className="grid gap-4 md:grid-cols-2">
@@ -555,19 +613,24 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           ))}
         </div>
 
-        <button
-          disabled={
-            busy ||
-            !recipient ||
-            (!handoverSelected.length && !recipientAccessories.length) ||
-            handoverSelected.length > 7
-          }
-          className="rounded-lg bg-slate-900 px-4 py-3 text-white disabled:opacity-40"
-          onClick={() => download("handover", handoverSelected)}
-          type="button"
-        >
-          ดาวน์โหลด PDF ใบรับมอบ
-        </button>
+        <div className="grid gap-3 sm:flex sm:flex-wrap">
+          <button
+            disabled={handoverDisabled}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-3 font-semibold text-slate-800 disabled:opacity-40"
+            onClick={() => createDocument("handover", handoverSelected, { preview: true })}
+            type="button"
+          >
+            ดูตัวอย่าง (ยังไม่ออกเลข)
+          </button>
+          <button
+            disabled={handoverDisabled}
+            className="rounded-lg bg-slate-900 px-4 py-3 text-white disabled:opacity-40"
+            onClick={() => createDocument("handover", handoverSelected)}
+            type="button"
+          >
+            ออกเอกสารใบรับมอบ
+          </button>
+        </div>
         </section>
       )}
 

@@ -5,7 +5,6 @@ import Link from "next/link";
 export const SETTINGS_TABS = [
   ["overview", "ภาพรวมระบบ"],
   ["documents", "เอกสาร"],
-  ["labels", "สติ๊กเกอร์"],
   ["photos", "รูป Asset"],
   ["machine", "สคริปต์ตรวจเครื่อง"],
   ["master", "Master Data"],

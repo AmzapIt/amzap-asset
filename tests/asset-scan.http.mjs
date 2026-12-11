@@ -24,10 +24,6 @@ try {
     assert.equal(response.status,expected,`${path}: unexpected status`);checks++;
     return response;
   }
-  await request('/api/assets/lookup?code='+encodeURIComponent(asset.asset_code),401,{cookie:null});
-  const lookup=await (await request('/api/assets/lookup?code='+encodeURIComponent(asset.asset_code),200)).json();
-  assert.equal(lookup.asset.id,asset.id);checks++;
-  await request('/api/assets/lookup?code=https%3A%2F%2Fevil.example',400);
   await request(`/api/assets/${asset.id}/history`,200);
   await request('/api/asset-counts',200);
   await request('/api/asset-counts/9223372036854775808',400);

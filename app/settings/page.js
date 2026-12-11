@@ -4,7 +4,6 @@ import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { isLocalSettingsServer, readServerSettings } from "@/lib/server-settings";
 import packageInfo from "@/package.json";
 import PhotoStorageSettings from "./PhotoStorageSettings";
-import StickerSettings from "./StickerSettings";
 import SettingsNav, { settingsTabsFor } from "./SettingsNav";
 import DocumentSettings from "./DocumentSettings";
 import { getItSignerName } from "@/lib/document-settings";
@@ -68,7 +67,6 @@ export default async function SettingsPage({ searchParams }) {
 
         {tab === "photos" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">การจัดเก็บรูป Asset</h2><p className="mt-1 mb-5 text-sm text-slate-600">เลือกรูปแบบการเก็บรูปและตรวจการเชื่อมต่อของเซิร์ฟเวอร์นี้</p><PhotoStorageSettings initialSettings={photoSettings} editable={isLocalSettingsServer()} driveCredentialsConfigured={Boolean(process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_CLIENT_SECRET && process.env.GOOGLE_DRIVE_REFRESH_TOKEN)} /></section>}
 
-        {tab === "labels" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">การพิมพ์สติ๊กเกอร์</h2><div className="mt-5"><StickerSettings /></div></section>}
 
         {tab === "documents" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">รูปแบบเอกสาร</h2><p className="mt-2 text-sm text-slate-600">เอกสารปัจจุบันใช้ชื่อบริษัท AMZAP Group และโลโก้จากไฟล์ resources/reports/logo.png ส่วนชื่อผู้เซ็นฝั่ง IT ตั้งค่าได้ด้านล่าง</p><DocumentSettings initialName={itSignerName} /><div className="mt-5 grid gap-3 sm:grid-cols-2">{[["ชื่อบริษัท", "AMZAP Group"], ["โลโก้", "โลโก้ AMZAP ที่มากับระบบ"]].map(([name, value]) => <div key={name} className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">{name}</p><p className="mt-2 font-semibold">{value}</p></div>)}</div><p className="mt-5 text-sm text-amber-800">ส่วนนี้แสดงค่าที่ใช้อยู่จริง ชื่อบริษัทและโลโก้ยังไม่เปิดให้แก้จากหน้าเว็บ เพื่อไม่ให้เอกสารจาก local server และ Vercel ใช้คนละแบบโดยไม่ตั้งใจ</p><Link href="/reports/handover" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-blue-200 px-4 font-medium text-blue-700 hover:bg-blue-50">ไปหน้าเอกสาร</Link></section>}
 

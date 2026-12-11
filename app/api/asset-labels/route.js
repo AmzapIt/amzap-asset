@@ -5,6 +5,27 @@ import { getDbPool } from "@/lib/db";
 
 export const runtime = "nodejs";
 
+// บันทึกว่าเครื่องไหนติดสติ๊กเกอร์แล้ว (พิมพ์ป้ายด้วยเครื่องพิมพ์ label ไม่ได้พิมพ์จากระบบ)
+// source: "print" = พิมพ์ป้ายใหม่แล้วติด · "existing" = มีสติ๊กเกอร์เดิมอยู่แล้ว
+const UNDO_MINUTES = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// สถานะการติดสติ๊กเกอร์ของรหัสปัจจุบัน
+async function labelStatus(client, ids) {
+  return (await client.query(
+    `SELECT p.asset_id::text AS id, COUNT(*)::int AS print_count,
+            BOOL_OR(b.source='existing') AS has_existing_label,
+            to_char(MAX(p.printed_at) AT TIME ZONE 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_printed_at
+       FROM public.asset_label_prints p
+       JOIN public.asset_label_print_batches b ON b.id=p.batch_id
+       JOIN public.assets asset ON asset.id=p.asset_id AND asset.asset_code=p.asset_code
+      WHERE p.asset_id=ANY($1::bigint[])
+      GROUP BY p.asset_id`,
+    [ids],
+  )).rows;
+}
+
 export async function POST(request) {
   const denied = await requireWrite(request);
   if (denied) return denied;
@@ -25,8 +46,7 @@ export async function POST(request) {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
       ids.some((id) => typeof id !== "string" || !/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) ||
       new Set(ids).size !== ids.length ||
-      typeof requestId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+      typeof requestId !== "string" || !UUID.test(requestId)) {
     return Response.json({ error: "กรุณาเลือก Asset ที่ต้องการบันทึก (สูงสุด 100 รายการ)" }, { status: 400 });
   }
 
@@ -90,29 +110,72 @@ export async function POST(request) {
       );
     }
 
-    const result = await client.query(
-      `SELECT p.asset_id::text AS id, COUNT(*)::int AS print_count,
-              BOOL_OR(b.source='existing') AS has_existing_label,
-              to_char(MAX(p.printed_at) AT TIME ZONE 'UTC',
-                      'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS last_printed_at
-         FROM public.asset_label_prints p
-         JOIN public.asset_label_print_batches b ON b.id=p.batch_id
-         JOIN public.assets asset ON asset.id=p.asset_id AND asset.asset_code=p.asset_code
-        WHERE p.asset_id=ANY($1::bigint[])
-        GROUP BY p.asset_id`,
-      [sortedIds],
-    );
+    const rows = await labelStatus(client, sortedIds);
     await client.query("COMMIT");
     if (printedCodes) {
-      await logAction({ category: "label", action: source === "existing" ? "ยืนยันว่าติดสติ๊กเกอร์แล้ว" : "พิมพ์สติ๊กเกอร์",
+      await logAction({ category: "label", action: source === "existing" ? "ยืนยันว่ามีสติ๊กเกอร์เดิม" : "ติดสติ๊กเกอร์",
         ref: `${printedCodes.length} ดวง`, assetId: printedCodes.length === 1 ? sortedIds[0] : null,
         detail: printedCodes.join(", "), accountId: String(session.user.id) });
     }
-    return Response.json({ success: true, assets: result.rows });
+    return Response.json({ success: true, assets: rows });
   } catch (error) {
     await client.query("ROLLBACK");
     console.error("Record Asset label print error:", error);
     return Response.json({ error: "บันทึกประวัติการพิมพ์ไม่สำเร็จ" }, { status: 500 });
+  } finally {
+    client.release();
+  }
+}
+
+// ยกเลิกการบันทึกที่เพิ่งกด (กดผิดเครื่อง) · เฉพาะรายการของบัญชีตัวเอง ภายใน ${UNDO_MINUTES} นาที
+export async function DELETE(request) {
+  const denied = await requireWrite(request);
+  if (denied) return denied;
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
+  }
+  const requestId = body?.requestId;
+  if (typeof requestId !== "string" || !UUID.test(requestId)) {
+    return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  const session = await auth();
+  const client = await getDbPool().connect();
+  try {
+    await client.query("BEGIN");
+    const batch = (await client.query(
+      `SELECT asset_ids::text[] AS asset_ids, source, printed_by_account_id::text AS actor_id,
+              created_at > now() - make_interval(mins => $2) AS recent
+         FROM public.asset_label_print_batches WHERE id=$1 FOR UPDATE`,
+      [requestId, UNDO_MINUTES],
+    )).rows[0];
+    if (!batch) {
+      await client.query("ROLLBACK");
+      return Response.json({ error: "ไม่พบรายการที่จะยกเลิก อาจถูกยกเลิกไปแล้ว" }, { status: 404 });
+    }
+    if (batch.actor_id !== String(session.user.id) || !batch.recent) {
+      await client.query("ROLLBACK");
+      return Response.json({ error: `ยกเลิกได้เฉพาะรายการที่ตัวเองบันทึกภายใน ${UNDO_MINUTES} นาที` }, { status: 409 });
+    }
+    const removed = (await client.query(
+      "DELETE FROM public.asset_label_prints WHERE batch_id=$1 RETURNING asset_code",
+      [requestId],
+    )).rows.map((row) => row.asset_code);
+    await client.query("DELETE FROM public.asset_label_print_batches WHERE id=$1", [requestId]);
+    const rows = await labelStatus(client, batch.asset_ids);
+    await client.query("COMMIT");
+    await logAction({ category: "label", action: "ยกเลิกบันทึกติดสติ๊กเกอร์",
+      ref: `${removed.length} ดวง`, assetId: batch.asset_ids.length === 1 ? batch.asset_ids[0] : null,
+      detail: removed.join(", "), accountId: String(session.user.id) });
+    return Response.json({ success: true, assets: rows });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Undo Asset label record error:", error);
+    return Response.json({ error: "ยกเลิกไม่สำเร็จ กรุณาลองใหม่" }, { status: 500 });
   } finally {
     client.release();
   }

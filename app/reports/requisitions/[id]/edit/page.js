@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import BackButton from '@/app/components/BackButton';
 import { notFound, redirect } from 'next/navigation';
 import { workflowPageAccount } from '@/lib/asset-workflow-api';
 import { getRequisition, getRequisitionOptions } from '@/lib/asset-requisitions';
@@ -27,7 +27,7 @@ export default async function EditRequisitionPage({ params }) {
   return (
     <ReportsShell view="requisitions" canViewOperational title="แก้ไขใบขอเบิก / เปลี่ยนอุปกรณ์"
       description="แก้ไขข้อมูลเอกสารได้ โดยระบบเก็บประวัติฉบับก่อนหน้า และไม่เปลี่ยนสถานะ Asset จริง">
-      <Link href={`/reports/requisitions/${id}`} className="text-blue-700 hover:underline">← กลับไปดูเอกสาร</Link>
+      <div><BackButton fallbackHref={`/reports/requisitions/${id}`} fallbackLabel="ใบขอเบิก" /></div>
       <RequisitionForm {...options} initialUserId={request.request_payload?.userId || ''}
         initialRequest={request} today={today} issuedKeys={request.issues.map((issue) => issue.item_key)} />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

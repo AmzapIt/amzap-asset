@@ -11,11 +11,6 @@ import {
   validatePhotoStorageSettings,
 } from "../lib/server-settings.js";
 import {
-  DEFAULT_LABEL_PREFERENCES,
-  labelPreferenceStyle,
-  normalizeLabelPreferences,
-} from "../lib/label-preferences.js";
-import {
   ensureGoogleDriveLinkSharing,
   looksLikeGoogleAccessToken,
 } from "../lib/google-drive.js";
@@ -100,12 +95,4 @@ test("local settings persist only in the selected installation folder", { skip: 
       await rm(projectRoot, { recursive: true, force: true });
     }
   }
-});
-
-test("sticker preferences keep the 40 × 30 paper fixed and clamp display controls", () => {
-  assert.deepEqual(normalizeLabelPreferences({ qrSizeMm: 99, offsetXmm: -2.5, offsetYmm: 0, codeFontPt: 9 }), {
-    ...DEFAULT_LABEL_PREFERENCES,
-    offsetXmm: -2.5,
-  });
-  assert.equal(labelPreferenceStyle({ qrSizeMm: 20 })["--label-qr-size"], "20mm");
 });

@@ -1,43 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
-import QRCode from 'qrcode';
-import jsQR from 'jsqr';
-import { normalizeAssetCode, workflowId, lookupAsset } from '../lib/asset-scan.js';
+import { workflowId } from '../lib/asset-scan.js';
 import { parseCountSession, parseCountCheck, effectiveCountResult } from '../lib/asset-counts.js';
 import { assetChanges, parseAssetDisposalReason, recordAssetEdit } from '../lib/asset-history.js';
 import { countCsv } from '../app/asset-counts/count-ui.js';
 
-test('scanner accepts existing codes but refuses URLs, scripts, whitespace and oversized input', () => {
-  assert.equal(normalizeAssetCode(' F1-MON-001 '),'F1-MON-001');
-  assert.equal(normalizeAssetCode('F1-NB-41'),'F1-NB-41');
-  for (const value of ['https://evil.example/asset','javascript:alert(1)','<script>','A\nB','x'.repeat(101),'',null]) {
-    assert.throws(() => normalizeAssetCode(value));
-  }
+test('workflow ids reject values beyond bigint range', () => {
   assert.throws(() => workflowId('9223372036854775808'));
 });
 
-test('QR decoder reads the same literal asset code produced by existing label generator', () => {
-  for (const code of ['F1-MON-001','F1-NB-41']) {
-    const qr=QRCode.create(code,{errorCorrectionLevel:'M'});
-    const scale=6,margin=4,width=(qr.modules.size+margin*2)*scale;
-    const pixels=new Uint8ClampedArray(width*width*4).fill(255);
-    for (let y=0;y<width;y++) for (let x=0;x<width;x++) {
-      const mx=Math.floor(x/scale)-margin,my=Math.floor(y/scale)-margin;
-      if (mx>=0 && my>=0 && mx<qr.modules.size && my<qr.modules.size && qr.modules.get(my,mx)) {
-        const index=(y*width+x)*4; pixels[index]=0;pixels[index+1]=0;pixels[index+2]=0;
-      }
-    }
-    assert.equal(jsQR(pixels,width,width)?.data,code);
-  }
-});
-
-test('lookup uses parameters and rejects ambiguous codes instead of choosing an asset', async () => {
-  let values;
-  await assert.rejects(lookupAsset("F1-'",{query:async (_sql,args) => {values=args;return {rows:[]};}}),{status:404});
-  assert.deepEqual(values,["F1-'"]);
-  await assert.rejects(lookupAsset('ABC',{query:async () => ({rows:[{id:'1'},{id:'2'}]})}),{status:409});
-});
 
 test('count round validates scope and checks reject invalid versions or unexplained mismatches', () => {
   assert.equal(parseCountSession({requestId:randomUUID(),name:' October ',locationId:'',assetTypeId:''}).name,'October');

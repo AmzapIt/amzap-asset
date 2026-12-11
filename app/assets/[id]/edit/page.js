@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BackButton from "@/app/components/BackButton";
 import AssetLookups from "@/app/components/AssetLookups";
 import AssetAdditionalFields from "@/app/assets/AssetAdditionalFields";
 import AssetPhotoField from "@/app/assets/AssetPhotoField";
@@ -401,13 +402,8 @@ export default function EditAssetPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6 sm:py-8 xl:px-8">
       <div className="mx-auto w-full max-w-[1200px]">
-        {/* กลับหน้า Detail */}
-        <Link
-          href={`/assets/${id}`}
-          className="text-sm text-blue-600 hover:underline"
-        >
-          ← กลับหน้า Asset Detail
-        </Link>
+        {/* กลับหน้าที่จากมา (ปกติคือหน้า Detail) */}
+        <BackButton fallbackHref={`/assets/${id}`} fallbackLabel={assetCode || "Asset Detail"} />
 
         {/* Header */}
         <div className="mt-4">

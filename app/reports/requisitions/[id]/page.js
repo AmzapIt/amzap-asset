@@ -35,7 +35,7 @@ export default async function RequisitionDocumentPage({ params }) {
         <Link href="/reports/requisitions#history" className="text-blue-700 hover:underline">← ประวัติใบขอเบิก</Link>
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div>
-            <h1 className="text-xl font-bold">ใบขอเบิก / เปลี่ยนทดแทนและคืนอุปกรณ์ {number}</h1>
+            <h1 className="text-xl font-bold" data-back-label={`ใบขอเบิก ${number}`}>ใบขอเบิก / เปลี่ยนทดแทนและคืนอุปกรณ์ {number}</h1>
             <p className="mt-2 text-sm text-slate-600">เอกสาร PDF ตามแบบ AMZAP พร้อมช่องเซ็นผู้ขอ / เจ้าหน้าที่ IT / ผู้อนุมัติ</p>
           </div>
           {account.canWrite && <Link href={`/reports/requisitions/${request.id}/edit`}

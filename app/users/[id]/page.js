@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BackButton from "@/app/components/BackButton";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { query } from "@/lib/db";
@@ -172,9 +173,7 @@ export default async function UserDetailPage({ params }) {
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         {/* Header */}
         <div>
-          <Link href="/users" className="text-sm text-blue-600 hover:underline">
-            ← กลับหน้า Users
-          </Link>
+          <BackButton fallbackHref="/users" fallbackLabel="Users" />
 
           <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
             <div>

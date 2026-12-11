@@ -4,6 +4,7 @@ import AssetActivity from "../AssetActivity";
 import AssetPhotoLinks from "./AssetPhotoLinks";
 import AssetPhotoGallery from "./AssetPhotoGallery";
 import Link from "next/link";
+import BackButton from "@/app/components/BackButton";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { query } from "@/lib/db";
@@ -386,9 +387,7 @@ export default async function AssetDetailPage({ params }) {
     return (
       <main className="min-h-screen bg-slate-50 p-6">
         <div className="mx-auto max-w-[1600px]">
-          <Link href="/assets" className="text-blue-600">
-            ← กลับหน้า Assets
-          </Link>
+          <BackButton fallbackHref="/assets" fallbackLabel="Assets" />
 
           <div className="mt-6 rounded-lg bg-red-50 p-4 text-red-700">
             ไม่สามารถโหลดข้อมูล Asset Detail ได้ กรุณาตรวจสอบ Terminal
@@ -532,12 +531,7 @@ export default async function AssetDetailPage({ params }) {
       <div className="mx-auto w-full max-w-[1600px] space-y-6">
         {/* ================= HEADER ================= */}
         <div>
-          <Link
-            href="/assets"
-            className="text-sm text-blue-600 hover:underline"
-          >
-            ← กลับหน้า Assets
-          </Link>
+          <BackButton fallbackHref="/assets" fallbackLabel="Assets" />
 
           <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
             {/* ==================================================

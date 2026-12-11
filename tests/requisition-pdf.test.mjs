@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { requisitionDefinition, requisitionPdf, handoverPdf } from '../lib/export-files.js';
+import { requisitionDefinition, requisitionPdf, handoverPdf, handoverDefinition } from '../lib/export-files.js';
 
 const fixture = () => ({ id: '42', requested_date: '2026-10-05', request_kind: 'additional',
   employee_snapshot: { full_name: 'สมชาย ใจดี', nickname: 'บอย', employee_code: 'AMZ-101',
@@ -53,5 +53,17 @@ test('both request variants and the existing handover still generate valid PDF b
   }
   const pdf = await handoverPdf([{ asset_code: 'TEST-001', asset_type: 'Monitor' }],
     {full_name:'ทดสอบ',employee_code:'TEST'}, { kind:'รับเพิ่ม' });
+  assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
+});
+
+test('handover preview has a watermark and never shows a document number', async () => {
+  const args = [[{ asset_code: 'TEST-001', asset_type: 'Monitor' }], {full_name:'ทดสอบ',employee_code:'TEST'}];
+  const preview = handoverDefinition(...args, { kind:'รับเพิ่ม', documentNo:'HO-2026-0099' }, [], { preview:true });
+  assert.equal(preview.watermark.text, 'ตัวอย่าง');
+  assert.doesNotMatch(JSON.stringify(preview.content), /HO-2026-0099/);
+  const issued = handoverDefinition(...args, { kind:'รับเพิ่ม', documentNo:'HO-2026-0099' });
+  assert.equal(issued.watermark, undefined);
+  assert.match(JSON.stringify(issued.content), /HO-2026-0099/);
+  const pdf = await handoverPdf(...args, { kind:'รับเพิ่ม' }, [], { preview:true });
   assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
 });

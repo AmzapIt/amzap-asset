@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Sidebar from "./components/Sidebar";
+import NavigationTracker from "./components/NavigationTracker";
 import { auth } from "@/auth";
 import "./globals.css";
 
@@ -43,6 +44,8 @@ export default async function RootLayout({
         {/* ถ้าไม่ได้ Login Sidebar จะ return null
             เช่นตอนอยู่หน้า /login */}
         <Sidebar user={session?.user ?? null} />
+        {/* จดเส้นทางที่เปิด ให้ปุ่ม "← กลับ" รู้ว่ามาจากหน้าไหน */}
+        <NavigationTracker />
 
         {/* เนื้อหาของหน้าปัจจุบัน */}
         <div

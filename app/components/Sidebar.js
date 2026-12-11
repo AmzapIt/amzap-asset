@@ -44,7 +44,7 @@ function menuGroups(role) {
         { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck },
         ...only(operational, [
           { href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList },
-          { href: "/labels", label: "พิมพ์สติ๊กเกอร์", icon: Printer },
+          { href: "/labels", label: "ติดสติ๊กเกอร์", icon: Printer },
         ]),
       ],
     },
