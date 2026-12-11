@@ -21,7 +21,6 @@ import {
   Menu,
   Package,
   Printer,
-  ScanLine,
   Settings,
   Undo2,
   UserMinus,
@@ -42,7 +41,6 @@ function menuGroups(role) {
       items: [
         { href: "/", label: "Dashboard", icon: LayoutDashboard },
         { href: "/assets", label: "รายการ Asset", icon: Package },
-        { href: "/scan", label: "สแกน QR / เพิ่มรูป", icon: ScanLine },
         { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck },
         ...only(operational, [
           { href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList },

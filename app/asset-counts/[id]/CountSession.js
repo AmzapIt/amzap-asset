@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import AssetQrScanner from '@/app/components/AssetQrScanner';
+import StockPicker from '@/app/components/StockPicker';
 import EmployeePicker from '@/app/components/EmployeePicker';
 import QuickPhotoUpload from '@/app/assets/QuickPhotoUpload';
 import { readApiResponse } from '@/lib/client-api';
+import { assetCodeAliases } from '@/lib/stock-search';
 import { colors, countCsv, formatCountTime, results } from '../count-ui';
 
 function CheckForm({ sessionId,item,locations,users,onSaved,onBusyChange }) {
@@ -63,16 +64,18 @@ export default function CountSession({ id,canWrite,locations,users }) {
     load().then((next) => {if (!cancelled) setData(next);}).catch((caught) => {if (!cancelled) setError(caught.message);});
     return () => {cancelled=true;};
   },[load,reload]);
-  async function scan(code) {
-    if (busy || !data) return;
-    setBusy(true);setError('');setMessage('');
-    try {
-      const found = await readApiResponse(await fetch(`/api/assets/lookup?code=${encodeURIComponent(code)}`,{cache:'no-store'}));
-      const item = data.items.find((entry) => entry.asset_id === found.asset.id);
-      if (!item) throw new Error(`${found.asset.asset_code} ไม่อยู่ในขอบเขตรอบนี้ หากต้องการเพิ่มรูปอย่างเดียวให้ใช้เมนูสแกน QR / เพิ่มรูป`);
-      setActive(item);
-    } catch(caught) {setError(caught.message);} finally {setBusy(false);}
+  // เลือกหรือพิมพ์หาเครื่องในรอบนี้ (ป้ายใหม่ไม่มี QR) · พิมพ์สั้น ๆ ได้ เช่น nb18
+  function pick(itemId) {
+    const item = data?.items.find((entry) => entry.id === itemId);
+    if (item) {setActive(item);setError('');setMessage('');}
   }
+  const pickerItems = (data?.items ?? []).map((item) => ({
+    id:item.id,
+    group:results[item.result],
+    title:item.asset_code,
+    detail:[item.asset_name,item.expected_holder_name || 'ไม่มีผู้ถือ',item.expected_location_name].filter(Boolean).join(' · '),
+    search:`${item.asset_code} ${assetCodeAliases(item.asset_code)} ${item.asset_name || ''} ${item.expected_holder_name || ''} ${item.expected_location_name || ''}`.toLowerCase(),
+  }));
   async function refresh() {
     setBusy(true);setError('');
     try {const next=await load();setData(next);if (active) setActive(next.items.find((i) => i.id === active.id) || null);}
@@ -111,7 +114,7 @@ export default function CountSession({ id,canWrite,locations,users }) {
       <header className="rounded-2xl bg-slate-900 p-5 text-white"><p className="text-sm text-blue-200">{data.session.status === 'open' ? 'กำลังตรวจนับ' : 'ปิดรอบแล้ว'}</p><h1 className="mt-1 text-2xl font-bold">{data.session.name}</h1><p className="mt-2 text-sm text-slate-300">{data.session.location_name || 'ทุกสถานที่'} · {data.session.asset_type_name || 'ทุกประเภท'} · เปิดรอบ {formatCountTime(data.session.created_at)}</p>{data.session.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{data.session.notes}</p>}{data.session.closed_at && <p className="mt-2 text-sm">ปิดรอบ {formatCountTime(data.session.closed_at)} · {data.session.closed_by_name || 'ไม่ระบุ'}</p>}</header>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5"><button onClick={() => setFilter('all')} className="rounded-xl bg-white p-4 text-left shadow-sm"><span className="text-sm">ทั้งหมด</span><strong className="mt-1 block text-2xl">{data.session.total}</strong></button>{Object.entries(results).map(([key,label]) => <button key={key} onClick={() => setFilter(key)} className={`rounded-xl p-4 text-left ${colors[key]} ${filter === key ? 'ring-2 ring-blue-400' : ''}`}><span className="text-sm">{label}</span><strong className="mt-1 block text-2xl">{data.session[key]}</strong></button>)}</div>
       {message && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800">{message}</p>}
-      {data.session.status === 'open' && !active && canWrite && <AssetQrScanner onScan={scan} disabled={locked} />}
+      {data.session.status === 'open' && !active && canWrite && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"><StockPicker label="ตรวจเครื่องถัดไป" items={pickerItems} onChange={pick} clearOnSelect disabled={locked} placeholder="เลือก หรือพิมพ์รหัสบนป้าย เช่น nb18, ชื่อผู้ถือ" emptyText="ไม่มีรายการในรอบนี้" /><p className="mt-2 text-xs text-slate-500">แบ่งกลุ่มตามผลตรวจ · ต้องการเพิ่มรูปเครื่องนอกรอบนี้ ให้เปิดหน้า Asset ของเครื่องนั้น</p></section>}
       {active && <section className="space-y-4 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-blue-800">{active.asset_code}</h2><span className={`rounded-full px-3 py-1 text-sm ${colors[active.result]}`}>{results[active.result]}</span></div>
         <p>{active.asset_name}</p><p className="rounded-xl bg-slate-50 p-3 text-sm">ข้อมูล ณ วันเปิดรอบ: {active.expected_status} · {active.expected_location_name || 'ไม่ระบุสถานที่'} · ผู้ถือ {active.expected_holder_name || 'ไม่มี'}</p>
@@ -121,7 +124,7 @@ export default function CountSession({ id,canWrite,locations,users }) {
           <CheckForm key={`${active.id}:${active.version}`} sessionId={id} item={active} locations={locations} users={users} onSaved={saved} onBusyChange={setChecking} />
           <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">ถ่ายรูป / เพิ่มรูป Asset นี้</summary><div className="mt-4"><QuickPhotoUpload key={active.asset_id} assetId={active.asset_id} onPendingChange={setPhotoPending} /></div></details>
         </> : <dl className="space-y-2 text-sm"><div>สถานที่ที่พบ: {active.observed_location_name || '-'}</div><div>ผู้ถือที่พบ: {active.observed_holder_name || '-'}</div><div className="whitespace-pre-wrap">หมายเหตุ: {active.notes || '-'}</div><div>ตรวจโดย {active.checked_by_name || 'ไม่ระบุ'} · {formatCountTime(active.checked_at)}</div></dl>}
-        <button type="button" disabled={locked} onClick={() => {setActive(null);setMessage('');}} className="min-h-12 w-full rounded-xl border border-slate-300 px-5 font-semibold disabled:opacity-40">{data.session.status === 'open' && canWrite ? 'สแกน / ตรวจชิ้นถัดไป' : 'ปิดรายละเอียด'}</button>
+        <button type="button" disabled={locked} onClick={() => {setActive(null);setMessage('');}} className="min-h-12 w-full rounded-xl border border-slate-300 px-5 font-semibold disabled:opacity-40">{data.session.status === 'open' && canWrite ? 'ตรวจชิ้นถัดไป' : 'ปิดรายละเอียด'}</button>
         {photoPending && <p className="text-sm text-slate-500">บันทึกหรือยกเลิกรูปก่อนเปลี่ยนรายการ</p>}
       </section>}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">

@@ -31,7 +31,7 @@ try {
   await request(`/api/assets/${asset.id}/history`,200);
   await request('/api/asset-counts',200);
   await request('/api/asset-counts/9223372036854775808',400);
-  for (const [path,label] of [['/scan','สแกน QR / เพิ่มรูป Asset'],['/asset-counts','เปิดรอบตรวจนับใหม่'],[`/assets/${asset.id}`,'ประวัติ Asset รวม']]) {
+  for (const [path,label] of [['/asset-counts','เปิดรอบตรวจนับใหม่'],[`/assets/${asset.id}`,'ประวัติ Asset รวม']]) {
     const html=await (await request(path,200)).text();
     assert.ok(html.includes(label),`${path}: missing rendered content`);checks++;
   }

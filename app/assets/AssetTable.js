@@ -8,6 +8,7 @@ import AssetNote from "./AssetNote";
 import AssetPhotoPreview from "./AssetPhotoPreview";
 import AssetSpecs from "./AssetSpecs";
 import { ASSET_ISSUES } from "@/lib/dashboard-summary";
+import { displayedCounts, filterAssets } from "@/lib/asset-list-filters";
 
 const ASSET_LIST_STORAGE_KEY = "amzap:asset-list-state:v1";
 const DEFAULT_SORT_CONFIG = {
@@ -42,18 +43,6 @@ const statusColors = {
   Disposed: "bg-gray-200 text-gray-700",
   Lost: "bg-red-100 text-red-800",
 };
-
-function getOptionCounts(assets, key) {
-  return assets.reduce((counts, asset) => {
-    const value = asset[key];
-
-    if (value) {
-      counts.set(value, (counts.get(value) ?? 0) + 1);
-    }
-
-    return counts;
-  }, new Map());
-}
 
 function toSortableDate(value) {
   if (!value) {
@@ -261,124 +250,56 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
   // เมื่อเพิ่ม Type, Status หรือ Location ใหม่ Dropdown จะอัปเดตตามข้อมูลอัตโนมัติ
   // ==================================================
   const filterOptions = useMemo(() => {
-    const typeCounts = getOptionCounts(assets, "asset_type");
-    const statusCounts = getOptionCounts(assets, "status");
-    const locationCounts = getOptionCounts(assets, "location");
-    const knownStatuses = Object.keys(statusColors).filter((status) =>
-      statusCounts.has(status),
-    );
-    const additionalStatuses = [...statusCounts.keys()]
+    const statuses = new Set(assets.map((asset) => asset.status).filter(Boolean));
+    const knownStatuses = Object.keys(statusColors).filter((status) => statuses.has(status));
+    const additionalStatuses = [...statuses]
       .filter((status) => !statusColors[status])
       .sort(compareNaturalText);
+    const distinct = (key) => [...new Set(assets.map((asset) => asset[key]).filter(Boolean))].sort(compareNaturalText);
 
+    // ตัวเลือกมาจากข้อมูลทั้งหมด จึงไม่หายไปเมื่อกรอง (ตัวที่ไม่มีเครื่องตรงเงื่อนไขแสดงเป็น 0)
     return {
-      types: [...typeCounts.keys()].sort(compareNaturalText),
+      types: distinct("asset_type"),
       statuses: [...knownStatuses, ...additionalStatuses],
-      locations: [...locationCounts.keys()].sort(compareNaturalText),
-      typeCounts,
-      statusCounts,
-      locationCounts,
-      assignedCount: assets.filter((asset) => Boolean(asset.current_holder))
-        .length,
-      sharedCount: assets.filter((asset) => asset.is_shared).length,
-      unlocatedCount: assets.filter((asset) => !asset.location).length,
+      locations: distinct("location"),
+      hasUnlocated: assets.some((asset) => !asset.location),
     };
   }, [assets]);
 
-  // ตัวเลือกประเภทย่อยของ Asset Type ที่เลือกอยู่ พร้อมจำนวน
+  // ตัวเลือกประเภทย่อยของ Asset Type ที่เลือกอยู่
   const subtypeOptions = useMemo(() => {
-    if (!selectedType) return { names: [], counts: new Map(), noneCount: 0 };
+    if (!selectedType) return { names: [], hasNone: false };
     const ofType = assets.filter((asset) => asset.asset_type === selectedType);
-    const counts = getOptionCounts(ofType, "asset_subtype");
     return {
-      names: [...counts.keys()].sort(compareNaturalText),
-      counts,
-      noneCount: ofType.filter((asset) => !asset.asset_subtype).length,
+      names: [...new Set(ofType.map((asset) => asset.asset_subtype).filter(Boolean))].sort(compareNaturalText),
+      hasNone: ofType.some((asset) => !asset.asset_subtype),
     };
   }, [assets, selectedType]);
 
   // ==================================================
-  // 4. กรองข้อมูลด้วย JavaScript
-  // ไม่ได้แก้หรือลบข้อมูลใน PostgreSQL
+  // 4. กรองข้อมูลด้วย JavaScript (ไม่ได้แก้หรือลบข้อมูลใน PostgreSQL)
+  // ตารางและตัวเลขในตัวกรองใช้เงื่อนไขชุดเดียวกันจาก lib/asset-list-filters.js
+  // ตัวเลขแต่ละช่องนับตามตัวกรองช่องอื่น แต่ไม่นับตามช่องตัวเอง
   // ==================================================
-  const filteredAssets = useMemo(() => {
-    // แปลงคำค้นหาเพียงครั้งเดียวต่อการเปลี่ยน Filter
-    const keyword = searchText.toLowerCase().trim();
+  const activeFilters = useMemo(() => ({
+    search: searchText,
+    issue: issue ? linkFilters.issue : "",
+    type: selectedType,
+    subtype: selectedSubtype,
+    status: selectedStatus,
+    location: selectedLocation,
+    holder: selectedHolder,
+  }), [issue, linkFilters, searchText, selectedHolder, selectedLocation, selectedStatus, selectedSubtype, selectedType]);
 
-    return assets.filter((asset) => {
-      // ค้นหาจากหลาย Field และยังรองรับรหัส Asset เดิม
-      const matchesSearch =
-        !keyword ||
-        [
-          asset.asset_code,
-          asset.legacy_asset_codes,
-          asset.asset_type,
-          asset.asset_subtype,
-          asset.asset_name,
-          asset.brand,
-          asset.model,
-          asset.serial_number,
-          asset.owner_name,
-          asset.current_holder,
-          asset.is_shared ? "ส่วนกลาง" : "",
-          asset.shared_department,
-          asset.location,
-          asset.department,
-          asset.status,
-        ].some((value) =>
-          String(value ?? "")
-            .toLowerCase()
-            .includes(keyword)
-        );
+  const filteredAssets = useMemo(
+    () => filterAssets(assets, activeFilters, { today }),
+    [assets, activeFilters, today],
+  );
 
-    // ถ้ายังไม่เลือกประเภท ให้ผ่านทั้งหมด
-    const matchesType =
-      !selectedType ||
-      asset.asset_type === selectedType;
-
-    const matchesSubtype =
-      !selectedSubtype ||
-      (selectedSubtype === "__none__" ? !asset.asset_subtype : asset.asset_subtype === selectedSubtype);
-
-    // ถ้ายังไม่เลือกสถานะ ให้ผ่านทั้งหมด
-    const matchesStatus =
-      !selectedStatus ||
-      asset.status === selectedStatus;
-
-    const matchesLocation =
-      !selectedLocation ||
-      (selectedLocation === "__none__" && !asset.location) ||
-      asset.location === selectedLocation;
-
-    const hasHolder = Boolean(asset.current_holder);
-    const matchesHolder =
-      !selectedHolder ||
-      (selectedHolder === "assigned" && hasHolder) ||
-      (selectedHolder === "shared" && asset.is_shared) ||
-      (selectedHolder === "unassigned" && !hasHolder && !asset.is_shared);
-
-    // ต้องตรงกับเงื่อนไขทั้งหมด
-    return (
-      matchesSearch &&
-      (!issue || issue.match(asset, today)) &&
-      matchesType &&
-      matchesSubtype &&
-      matchesStatus &&
-      matchesLocation &&
-      matchesHolder
-    );
-    });
-  }, [
-    assets,
-    searchText,
-    selectedHolder,
-    selectedLocation,
-    selectedStatus,
-    selectedSubtype,
-    selectedType,
-    issue,
-    today,
-  ]);
+  const counts = useMemo(
+    () => displayedCounts(assets, activeFilters, { today }),
+    [assets, activeFilters, today],
+  );
 
   // ==================================================
   // 5. ฟังก์ชันแปลงวันที่
@@ -603,14 +524,15 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             }}
             className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           >
-            <option value="">ทุกประเภท ({assets.length})</option>
+            <option value="">ทุกประเภท ({counts.type[""]})</option>
 
             {filterOptions.types.map((type) => (
               <option
                 key={type}
                 value={type}
+                className={counts.type[type] ? undefined : "text-slate-400"}
               >
-                {type} ({filterOptions.typeCounts.get(type)})
+                {type} ({counts.type[type] ?? 0})
               </option>
             ))}
           </select>
@@ -631,14 +553,14 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
               onChange={(event) => setSelectedSubtype(event.target.value)}
               className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             >
-              <option value="">ทุกประเภทย่อย</option>
+              <option value="">ทุกประเภทย่อย ({counts.subtype?.[""] ?? 0})</option>
               {subtypeOptions.names.map((name) => (
-                <option key={name} value={name}>
-                  {name} ({subtypeOptions.counts.get(name)})
+                <option key={name} value={name} className={counts.subtype?.[name] ? undefined : "text-slate-400"}>
+                  {name} ({counts.subtype?.[name] ?? 0})
                 </option>
               ))}
-              {subtypeOptions.noneCount > 0 && (
-                <option value="__none__">ยังไม่ระบุ ({subtypeOptions.noneCount})</option>
+              {subtypeOptions.hasNone && (
+                <option value="__none__" className={counts.subtype?.__none__ ? undefined : "text-slate-400"}>ยังไม่ระบุ ({counts.subtype?.__none__ ?? 0})</option>
               )}
             </select>
           </div>
@@ -663,14 +585,15 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             }
             className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           >
-            <option value="">ทุกสถานะ ({assets.length})</option>
+            <option value="">ทุกสถานะ ({counts.status[""]})</option>
 
             {filterOptions.statuses.map((status) => (
               <option
                 key={status}
                 value={status}
+                className={counts.status[status] ? undefined : "text-slate-400"}
               >
-                {status} ({filterOptions.statusCounts.get(status)})
+                {status} ({counts.status[status] ?? 0})
               </option>
             ))}
           </select>
@@ -689,15 +612,15 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             onChange={(event) => setSelectedLocation(event.target.value)}
             className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           >
-            <option value="">ทุกสถานที่ ({assets.length})</option>
+            <option value="">ทุกสถานที่ ({counts.location[""]})</option>
             {filterOptions.locations.map((location) => (
-              <option key={location} value={location}>
-                {location} ({filterOptions.locationCounts.get(location)})
+              <option key={location} value={location} className={counts.location[location] ? undefined : "text-slate-400"}>
+                {location} ({counts.location[location] ?? 0})
               </option>
             ))}
-            {filterOptions.unlocatedCount > 0 && (
-              <option value="__none__">
-                ยังไม่ระบุ Location ({filterOptions.unlocatedCount})
+            {filterOptions.hasUnlocated && (
+              <option value="__none__" className={counts.location.__none__ ? undefined : "text-slate-400"}>
+                ยังไม่ระบุ Location ({counts.location.__none__ ?? 0})
               </option>
             )}
           </select>
@@ -716,15 +639,15 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             onChange={(event) => setSelectedHolder(event.target.value)}
             className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           >
-            <option value="">ทั้งหมด ({assets.length})</option>
-            <option value="assigned">
-              มีผู้ครอบครอง ({filterOptions.assignedCount})
+            <option value="">ทั้งหมด ({counts.holder[""]})</option>
+            <option value="assigned" className={counts.holder.assigned ? undefined : "text-slate-400"}>
+              มีผู้ครอบครอง ({counts.holder.assigned})
             </option>
-            <option value="shared">
-              ส่วนกลาง ({filterOptions.sharedCount})
+            <option value="shared" className={counts.holder.shared ? undefined : "text-slate-400"}>
+              ส่วนกลาง ({counts.holder.shared})
             </option>
-            <option value="unassigned">
-              ยังไม่มีผู้ครอบครอง ({assets.length - filterOptions.assignedCount - filterOptions.sharedCount})
+            <option value="unassigned" className={counts.holder.unassigned ? undefined : "text-slate-400"}>
+              ยังไม่มีผู้ครอบครอง ({counts.holder.unassigned})
             </option>
           </select>
         </div>

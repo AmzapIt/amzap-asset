@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { filenameFromContentDisposition } from "@/lib/export-filename";
 import { canSelectHandoverRecipient } from "@/lib/report-validation";
+import { locationFilterOptions, matchesLocation } from "@/lib/location-filter";
 import EmployeePicker from "@/app/components/EmployeePicker";
 
 const HANDOVER_KINDS = [
@@ -51,6 +52,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   const [handoverSearch, setHandoverSearch] = useState("");
   const [status, setStatus] = useState("");
   const [holder, setHolder] = useState("");
+  const [location, setLocation] = useState("");
   const [recipient, setRecipient] = useState(initialRecipient);
   const [form, setForm] = useState({ kind: "พนักงานใหม่", deliveredBy: defaultDeliveredBy });
   const [busy, setBusy] = useState(false);
@@ -61,6 +63,8 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
     () => [...new Set(assets.map((asset) => asset.status).filter(Boolean))].sort(),
     [assets],
   );
+
+  const locationOptions = useMemo(() => locationFilterOptions(assets), [assets]);
 
   const recipientUsers = useMemo(
     () => users.filter((user) => canSelectHandoverRecipient(user, form.kind)),
@@ -78,11 +82,12 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
 
         return (
           (!status || asset.status === status) &&
+          matchesLocation(asset, location) &&
           holderMatches &&
           matchesAsset(asset, reportSearch)
         );
       }),
-    [assets, holder, reportSearch, status],
+    [assets, holder, location, reportSearch, status],
   );
 
   const recipientAssets = useMemo(
@@ -197,11 +202,11 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
             1. ส่งออกรายการ Asset ({reportSelected.length} รายการ)
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            ค้นหาและกรองด้วยผู้ครอบครองปัจจุบัน ข้อมูลจะถูกอ่านจากฐานข้อมูลอีกครั้งก่อนสร้างไฟล์
+            ค้นหาและกรองด้วยสถานะ สถานที่ หรือผู้ครอบครองปัจจุบัน ข้อมูลจะถูกอ่านจากฐานข้อมูลอีกครั้งก่อนสร้างไฟล์
           </p>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_240px_280px]">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_240px_280px]">
           <label className="text-sm font-medium">
             ค้นหา
             <input
@@ -228,6 +233,24 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
               {statuses.map((value) => (
                 <option key={value} value={value}>
                   {value}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm font-medium">
+            สถานที่
+            <select
+              className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 outline-none focus:border-blue-500"
+              value={location}
+              onChange={(event) =>
+                changeReportFilter(setLocation, event.target.value)
+              }
+            >
+              <option value="">ทุกสถานที่</option>
+              {locationOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>
@@ -271,6 +294,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
                 <th className="p-3">Asset Code</th>
                 <th className="p-3">ชื่อทรัพย์สิน</th>
                 <th className="p-3">สถานะ</th>
+                <th className="p-3">สถานที่</th>
                 <th className="p-3">Asset Owner</th>
                 <th className="p-3">ผู้ครอบครองปัจจุบัน</th>
                 <th className="p-3">แหล่งข้อมูล</th>
@@ -298,6 +322,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
                   </td>
                   <td className="p-3">{asset.asset_name || "-"}</td>
                   <td className="p-3">{asset.status || "-"}</td>
+                  <td className="p-3">{asset.location || "-"}</td>
                   <td className="p-3">{asset.owner_name || "-"}</td>
                   <td className="p-3">{asset.current_holder || "-"}</td>
                   <td className="p-3 text-xs text-slate-500">
