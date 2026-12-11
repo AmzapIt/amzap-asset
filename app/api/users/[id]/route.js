@@ -442,10 +442,6 @@ export async function DELETE(request, { params }) {
             WHERE am.from_user_id=u.id OR am.to_user_id=u.id) AS accessory_movements,
           ${licenseDependency},
           ${consumableDependency},
-          (SELECT COUNT(*)::int FROM public.asset_audit_logs al
-            WHERE al.changed_by = u.id) AS audit_logs,
-          (SELECT COUNT(*)::int FROM public.asset_documents ad
-            WHERE ad.uploaded_by = u.id) AS documents,
           (SELECT COUNT(*)::int FROM public.app_accounts account
             WHERE account.user_id = u.id) AS login_accounts
         FROM public."user" u
@@ -472,8 +468,6 @@ export async function DELETE(request, { params }) {
       accessory_movements: Number(user.accessory_movements),
       license_assignments: Number(user.license_assignments),
       consumable_movements: Number(user.consumable_movements),
-      audit_logs: Number(user.audit_logs),
-      documents: Number(user.documents),
       login_accounts: Number(user.login_accounts),
     };
 
