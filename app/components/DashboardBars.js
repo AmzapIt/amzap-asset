@@ -3,7 +3,8 @@ import { STATUS_GROUPS, assetListHref } from "@/lib/dashboard-summary";
 
 // กราฟแท่งแนวนอนแบ่งสีตามสถานะ · ชี้ที่สีเห็นจำนวน และมีตัวเลขกำกับทุกแถว ไม่พึ่งสีอย่างเดียว
 // filterKey: "type" | "location" ใช้สร้างลิงก์ไปหน้ารายการที่กรองไว้
-export default function DashboardBars({ title, rows, filterKey, emptyName }) {
+// baseFilters: ตัวกรองที่ใช้อยู่ใน Dashboard (เช่น หมวด) ใส่ต่อในลิงก์ด้วย
+export default function DashboardBars({ title, rows, filterKey, emptyName, baseFilters = {} }) {
   const max = Math.max(1, ...rows.map((row) => row.total));
   const shown = STATUS_GROUPS.filter(({ key }) => rows.some((row) => row.statuses[key]));
 
@@ -47,7 +48,7 @@ export default function DashboardBars({ title, rows, filterKey, emptyName }) {
           return (
             <li key={row.name === null ? "__rest__" : row.name || "__none__"} className="-mx-2">
               {row.name === null ? <div className={className}>{content}</div> : filterKey === "type" && !row.name ? <div className={className}>{content}</div> : (
-                <Link href={assetListHref({ [filterKey]: row.name || "__none__" })} className={`${className} transition hover:bg-slate-50`}>{content}</Link>
+                <Link href={assetListHref({ ...baseFilters, [filterKey]: row.name || "__none__" })} className={`${className} transition hover:bg-slate-50`}>{content}</Link>
               )}
             </li>
           );

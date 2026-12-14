@@ -5,6 +5,9 @@ import AssetLookups from "@/app/components/AssetLookups";
 import AssetAdditionalFields from "@/app/assets/AssetAdditionalFields";
 import AssetPhotoField from "@/app/assets/AssetPhotoField";
 import AssetSubtypeSelect from "@/app/assets/AssetSubtypeSelect";
+import AssetDetailFields from "@/app/assets/AssetDetailFields";
+import AssetPlacementFields from "@/app/assets/AssetPlacementFields";
+import { typeLayout } from "@/lib/asset-categories";
 import {
   additionalFieldNames,
   emptyAdditionalForm,
@@ -88,7 +91,17 @@ const initialForm = {
 
   // เอกสารและ Maintenance ใช้ชื่อ field กลางร่วมกับหน้า Edit/API
   ...emptyAdditionalForm,
+
+  // หมวดที่ไม่ใช่ IT: ช่องเฉพาะ (assets.details) และสถานที่ตอนลงทะเบียน
+  details: {},
+  placement: "in_use",
+  installLocationId: "",
+  responsibleDepartmentId: "",
 };
+
+// ช่องของหมวด IT ที่ไม่แสดงกับหมวดอื่น
+const IT_ONLY_GENERAL = new Set(["computerName"]);
+const NON_IT_GROUPS = new Set(["Purchase & Warranty"]);
 
 // ==================================================
 // 3. กำหนดฟิลด์ของแต่ละหมวด
@@ -370,6 +383,10 @@ const supportedFields = [
   "costCenter",
   "notes",
   ...additionalFieldNames,
+  "details",
+  "placement",
+  "installLocationId",
+  "responsibleDepartmentId",
 ];
 
 // ==================================================
@@ -465,7 +482,8 @@ export default function AddAssetPage() {
         }
 
         // หน้า Add Asset ใช้เฉพาะ Asset Type ที่ Active
-        const activeTypes = (data.rows || []).filter((item) => item.is_active);
+        // ประเภทที่ปิดใช้งาน หรืออยู่ในหมวดที่ปิดใช้งาน เลือกไม่ได้
+        const activeTypes = (data.rows || []).filter((item) => item.is_active && item.category_is_active !== false);
 
         setAssetTypes(activeTypes);
 
@@ -490,6 +508,10 @@ export default function AddAssetPage() {
   // หา Prefix ของประเภทที่เลือก
   // เช่น Notebook → NB, Monitor → MON
   const selectedType = assetTypes.find((item) => item.name === form.type);
+  // หมวด IT ใช้ฟอร์มเดิม · หมวดอื่นซ่อนช่อง IT และแสดงช่องเฉพาะ + สถานที่
+  const layout = typeLayout(selectedType);
+  const visibleGeneralFields = generalFields.filter((field) =>
+    layout.isIt || (!IT_ONLY_GENERAL.has(field.name) && (field.name !== "serialNumber" || layout.serial)));
   const selectedRegistrationSite = registrationSites.find(
     (item) => String(item.id) === String(form.registrationSiteId),
   );
@@ -570,7 +592,7 @@ export default function AddAssetPage() {
     setForm((previous) => ({
       ...previous,
       [name]: value,
-      ...(name === "type" && value !== previous.type ? { subtypeId: "" } : {}),
+      ...(name === "type" && value !== previous.type ? { subtypeId: "", details: {} } : {}),
     }));
   }
 
@@ -604,6 +626,21 @@ export default function AddAssetPage() {
       const payload = Object.fromEntries(
         supportedFields.map((name) => [name, form[name]]),
       );
+      if (layout.isIt) {
+        // หมวด IT เข้าคลัง IT เสมอ ไม่ส่งช่องของหมวดอื่น
+        delete payload.details;
+        delete payload.placement;
+        delete payload.installLocationId;
+        delete payload.responsibleDepartmentId;
+      } else {
+        // ช่องที่ซ่อนอยู่ไม่ส่งค่าค้างไปบันทึก
+        for (const name of [...IT_ONLY_GENERAL, ...additionalFieldNames.filter((n) => !/^(document|maintenance)/.test(n))]) payload[name] = "";
+        if (!layout.serial) payload.serialNumber = "";
+        if (payload.placement !== "in_use") {
+          payload.installLocationId = "";
+          payload.responsibleDepartmentId = "";
+        }
+      }
 
       // ส่งข้อมูลไป Backend
       const response = await fetch("/api/assets", {
@@ -659,7 +696,7 @@ export default function AddAssetPage() {
       );
 
       // กลับหน้า Asset List
-      router.push("/assets");
+      router.push(data.placement === "in_use" ? `/assets/${assetId}` : "/assets");
     } catch (error) {
       setMessage(error.message || "บันทึกข้อมูลไม่สำเร็จ");
     } finally {
@@ -673,13 +710,15 @@ export default function AddAssetPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6 sm:py-8 xl:px-8">
       <div className="mx-auto w-full max-w-[1200px]">
-        <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">รับเครื่องใหม่เข้าคลัง IT</h1>
+        <h1 className="text-2xl font-bold text-gray-800 sm:text-3xl">ลงทะเบียน Asset ใหม่</h1>
 
-        <p className="mt-2 text-gray-500">ลงทะเบียนทรัพย์สิน IT</p>
+        <p className="mt-2 text-gray-500">อุปกรณ์ IT · เครื่องจักร · อุปกรณ์สำนักงาน</p>
 
         <p className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-          รับเครื่องใหม่เข้าคลัง IT เป็นสถานะ In Stock ก่อนเสมอ ยังไม่มีพนักงานถือครอง
-          หลังบันทึกแล้วจึงมอบหมายจากหน้า Asset Detail ส่วน Asset Code จะไม่เปลี่ยนเมื่อย้าย Location
+          {layout.isIt
+            ? "อุปกรณ์ IT เข้าคลัง IT เป็นสถานะ In Stock ก่อนเสมอ ยังไม่มีพนักงานถือครอง หลังบันทึกแล้วจึงมอบหมายจากหน้า Asset Detail"
+            : "เครื่องจักรและอุปกรณ์สำนักงานเลือกได้ว่าใช้งานอยู่แล้ว (เป็นของส่วนกลาง ณ สถานที่ที่เลือก) หรือเก็บในคลัง"}
+          {" "}ส่วน Asset Code จะไม่เปลี่ยนเมื่อย้าย Location
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
@@ -754,13 +793,23 @@ export default function AddAssetPage() {
                         : "-- เลือก Asset Type --"}
                   </option>
 
-                  {[...assetTypes]
-                    .sort((a, b) => Number(a.id) - Number(b.id))
-                    .map((item) => (
-                      <option key={item.id} value={item.name}>
-                        {item.name}
-                      </option>
-                    ))}
+                  {/* จัดกลุ่มตามหมวด */}
+                  {[...new Map([...assetTypes]
+                    .sort((a, b) => Number(a.category_id) - Number(b.category_id))
+                    .map((item) => [String(item.category_id), item.category_name])).entries()].map(([categoryId, categoryName]) => {
+                    const items = assetTypes
+                      .filter((item) => String(item.category_id) === categoryId)
+                      .sort((a, b) => Number(a.id) - Number(b.id));
+                    return (
+                      <optgroup key={categoryId} label={categoryName}>
+                        {items.map((item) => (
+                          <option key={item.id} value={item.name}>
+                            {item.name} ({item.prefix})
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
                 </select>
 
                 {/* แสดง Error กรณีโหลด Asset Types ไม่สำเร็จ */}
@@ -829,7 +878,7 @@ export default function AddAssetPage() {
               </div>
 
               {/* สร้าง Field ของ General จาก Config */}
-              {generalFields.map((field) => (
+              {visibleGeneralFields.map((field) => (
                 <FormField
                   key={field.name}
                   field={field}
@@ -855,7 +904,28 @@ export default function AddAssetPage() {
               ทั้ง 4 หมวดนี้เริ่มต้นแบบซ่อนข้อมูล
               กดหัวข้อเพื่อเปิด/ปิดได้
           ========================================== */}
-          {collapsibleGroups.map((group) => (
+          {!layout.isIt && (
+            <>
+              <AssetDetailFields
+                fields={layout.fields}
+                details={form.details}
+                onChange={(details) => setForm((previous) => ({ ...previous, details }))}
+                inputClass={inputClass}
+              />
+              <AssetPlacementFields
+                value={form}
+                onChange={(next) => setForm((previous) => ({
+                  ...previous,
+                  placement: next.placement,
+                  installLocationId: next.installLocationId,
+                  responsibleDepartmentId: next.responsibleDepartmentId,
+                }))}
+                inputClass={inputClass}
+              />
+            </>
+          )}
+
+          {collapsibleGroups.filter((group) => layout.isIt || NON_IT_GROUPS.has(group.title)).map((group) => (
             <CollapsibleSection
               key={group.title}
               title={group.title}

@@ -6,6 +6,8 @@ import AssetLookups from "@/app/components/AssetLookups";
 import AssetAdditionalFields from "@/app/assets/AssetAdditionalFields";
 import AssetPhotoField from "@/app/assets/AssetPhotoField";
 import AssetSubtypeSelect from "@/app/assets/AssetSubtypeSelect";
+import AssetDetailFields from "@/app/assets/AssetDetailFields";
+import { typeLayout } from "@/lib/asset-categories";
 import {
   additionalFromApi,
   emptyAdditionalForm,
@@ -101,6 +103,9 @@ export default function EditAssetPage() {
   const [originalStatus, setOriginalStatus] = useState("");
   const [assetType, setAssetType] = useState("");
   const [assetTypeId, setAssetTypeId] = useState("");
+  // หมวด/Prefix ของประเภท ใช้เลือกว่าจะแสดงช่อง IT หรือช่องเฉพาะ
+  const [assetTypeMeta, setAssetTypeMeta] = useState(null);
+  const layout = typeLayout(assetTypeMeta);
   // ประเภทย่อยเดิม ใช้แสดงในตัวเลือกแม้ถูกปิดใช้ภายหลัง
   const [originalSubtypeId, setOriginalSubtypeId] = useState("");
   const [registrationSite, setRegistrationSite] = useState("");
@@ -184,6 +189,7 @@ export default function EditAssetPage() {
           model: asset.model || "",
           serialNumber: asset.serial_number || "",
           computerName: asset.computer_name || "",
+          details: asset.details && typeof asset.details === "object" ? asset.details : {},
           description: asset.description || "",
           status: asset.status || "",
           disposalReason: "",
@@ -268,6 +274,7 @@ export default function EditAssetPage() {
         // ----------------------------------------------
         setAssetCode(asset.asset_code || "");
         setAssetType(asset.asset_type || "");
+        setAssetTypeMeta({ prefix: asset.asset_type_prefix, form_type: asset.asset_form_type });
         setAssetTypeId(asset.asset_type_id == null ? "" : String(asset.asset_type_id));
         setOriginalSubtypeId(asset.subtype_id == null ? "" : String(asset.subtype_id));
         setRegistrationSite(
@@ -571,8 +578,8 @@ export default function EditAssetPage() {
                 />
               </div>
 
-              {/* Serial Number */}
-              <div>
+              {/* Serial Number: ประเภทที่ไม่มี Serial (เช่น เฟอร์นิเจอร์) ซ่อน เว้นแต่มีค่าเดิม */}
+              {(layout.serial || form.serialNumber) && <div>
                 <label className="mb-2 block font-medium">Serial Number</label>
 
                 <input
@@ -581,10 +588,10 @@ export default function EditAssetPage() {
                   onChange={handleChange}
                   className={inputClass}
                 />
-              </div>
+              </div>}
 
-              {/* Computer Name */}
-              <div>
+              {/* Computer Name: เฉพาะหมวด IT */}
+              {layout.isIt && <div>
                 <label className="mb-2 block font-medium">Computer Name</label>
 
                 <input
@@ -593,7 +600,7 @@ export default function EditAssetPage() {
                   onChange={handleChange}
                   className={inputClass}
                 />
-              </div>
+              </div>}
 
               {/* Received Date */}
               <div>
@@ -654,6 +661,15 @@ export default function EditAssetPage() {
               </div>
             </div>
           </section>
+
+          {!layout.isIt && (
+            <AssetDetailFields
+              fields={layout.fields}
+              details={form.details}
+              onChange={(details) => setForm((previous) => ({ ...previous, details }))}
+              inputClass={inputClass}
+            />
+          )}
 
           {/* จัดกลุ่ม Master Data เหมือนหน้า Add โดยไม่เปลี่ยนข้อมูลหรือวิธีบันทึก */}
           <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-6">
@@ -795,7 +811,8 @@ export default function EditAssetPage() {
             existingDocuments={existingDocuments}
             existingMaintenance={existingMaintenance}
             allowRepairDispatch
-            machineSpecsEnabled={machineSpecsEnabled}
+            machineSpecsEnabled={machineSpecsEnabled && layout.isIt}
+            sections={layout.isIt ? undefined : ["documents", "maintenance"]}
           />
 
           <section className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-6">

@@ -14,7 +14,14 @@ export async function GET(request, { params }) {
       rows: await withMasterUsage(kind, (await query(kind === "locations"
         // ห้องเรียงต่อจากสาขาของตัวเอง และมีชื่อเต็ม "สาขา › ห้อง"
         ? "SELECT *, public.location_label(id) AS label FROM public.locations ORDER BY public.location_label(id), id"
-        : `SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
+        : kind === "asset_types"
+          // ชื่อหมวดและแบบฟอร์มของหมวด ใช้ทั้งตาราง Master และหน้าลงทะเบียน Asset
+          ? `SELECT t.*, c.name AS category_name, c.form_type, c.is_active AS category_is_active
+             FROM public.asset_types t JOIN public.asset_categories c ON c.id=t.category_id
+             ORDER BY t.name,t.id`
+          : kind === "asset_categories"
+            ? "SELECT * FROM public.asset_categories ORDER BY id"
+            : `SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
     });
   } catch (error) {
     console.error(error);

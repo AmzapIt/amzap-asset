@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { MASTER_KINDS, masterConfig } from "@/lib/master-config";
 import AssetSubtypeManager from "./AssetSubtypeManager";
+import { FORM_TYPES, formTypeLabel } from "@/lib/asset-categories";
 
 // แท็บ Master Data ใน Settings: เมนูประเภทด้านซ้าย, ตารางด้านขวา, แก้ไขในแผงด้านข้าง
 // ไม่มีการลบ มีแค่ปิดใช้งาน เพื่อไม่ให้ข้อมูลเก่าที่อ้างถึงเสีย
@@ -16,6 +17,8 @@ const usageText = (usage = []) => {
   return parts.length ? parts.join(" · ") : "ไม่มี";
 };
 const usageTotal = (usage = []) => usage.reduce((sum, item) => sum + item.count, 0);
+// ค่าที่แสดงในตาราง · หมวดเก็บเป็นรหัส (it/machinery/office) จึงแปลงเป็นชื่อ
+const cellValue = (row, key) => (key === "form_type" ? formTypeLabel(row.form_type) : row[key]);
 
 export default function MasterDataManager({ kind, counts = {}, canEdit = false, canEditSubtypes = false }) {
   const kindLabel = Object.fromEntries(MASTER_KINDS)[kind];
@@ -73,6 +76,21 @@ function MasterTable({ kind, title, canEdit }) {
     return () => controller.abort();
   }, [kind]);
 
+  // ประเภท Asset เลือกหมวดจาก Master หมวด Asset
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    if (kind !== "asset_types") return undefined;
+    const controller = new AbortController();
+    fetch("/api/master/asset_categories", { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "โหลดหมวดไม่สำเร็จ");
+        setCategories(data.rows || []);
+      })
+      .catch((e) => { if (e.name !== "AbortError") setLoadError(e.message || "โหลดหมวดไม่สำเร็จ"); });
+    return () => controller.abort();
+  }, [kind]);
+
   // ปิด panel ด้วย Escape
   useEffect(() => {
     if (!editor) return undefined;
@@ -83,6 +101,8 @@ function MasterTable({ kind, title, canEdit }) {
 
   // สถานที่: ห้องอยู่ใต้สาขา (parent_id) แสดงต่อจากสาขาของตัวเอง
   const isLocations = kind === "locations";
+  const isAssetTypes = kind === "asset_types";
+  const isCategories = kind === "asset_categories";
   const sites = rows.filter((row) => !row.parent_id);
   const siteName = (id) => sites.find((site) => String(site.id) === String(id))?.name;
   const labelOf = (row) => (row.parent_id ? `${siteName(row.parent_id) ?? ""} › ${row.name}` : row.name);
@@ -97,7 +117,9 @@ function MasterTable({ kind, title, canEdit }) {
   function open(row) {
     const fields = Object.fromEntries(Object.keys(config.fields).map((field) => [field, row?.[field] ?? ""]));
     const next = { ...fields, is_active: row ? row.is_active : true, ...(row ? { id: String(row.id) } : {}),
-      ...(isLocations ? { parent_id: row?.parent_id == null ? "" : String(row.parent_id) } : {}) };
+      ...(isLocations ? { parent_id: row?.parent_id == null ? "" : String(row.parent_id) } : {}),
+      ...(isAssetTypes ? { category_id: row?.category_id == null ? "" : String(row.category_id) } : {}),
+      ...(isCategories ? { form_type: row?.form_type ?? "general" } : {}) };
     setEditor(next);
     setOriginal(row ?? null);
     setError("");
@@ -117,6 +139,12 @@ function MasterTable({ kind, title, canEdit }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
       const saved = { ...data.row, usage: original?.usage ?? [] };
+      if (isAssetTypes) {
+        // API คืนเฉพาะ category_id จึงเติมชื่อหมวดจากรายการที่โหลดไว้
+        const category = categories.find((item) => String(item.id) === String(saved.category_id));
+        saved.category_name = category?.name ?? "";
+        saved.form_type = category?.form_type;
+      }
       if (isLocations) saved.label = labelOf(saved);
       setRows((previous) => [...previous.filter((row) => String(row.id) !== String(saved.id)), saved]
         .sort((a, b) => String(a.label ?? a.name).localeCompare(String(b.label ?? b.name), "th")));
@@ -130,6 +158,8 @@ function MasterTable({ kind, title, canEdit }) {
   }
 
   const prefixChanged = kind === "asset_types" && original && editor?.prefix !== original.prefix && usageTotal(original.usage) > 0;
+  // เปลี่ยนแบบฟอร์มของหมวดที่มีประเภทอยู่แล้ว: ข้อมูลเดิมไม่หาย แต่ช่องที่แสดงจะเปลี่ยน
+  const formTypeChanged = isCategories && original && editor?.form_type !== original.form_type && usageTotal(original.usage) > 0;
   const deactivating = original?.is_active && editor && !editor.is_active && usageTotal(original.usage) > 0;
 
   return (
@@ -171,7 +201,7 @@ function MasterTable({ kind, title, canEdit }) {
                 {config.listFields.map((field) => (
                   <td key={field.key} className={`px-3 py-2 ${isLocations && field.key === "name" && row.parent_id ? "pl-8" : ""}`}>
                     {isLocations && field.key === "name" && row.parent_id && <span aria-hidden="true" className="mr-1 text-slate-400">└</span>}
-                    {row[field.key] || <span className="text-slate-300">-</span>}
+                    {cellValue(row, field.key) || <span className="text-slate-300">-</span>}
                     {isLocations && field.key === "name" && !row.parent_id && sites.length < rows.length && <span className="ml-2 text-xs text-slate-400">สาขา</span>}
                   </td>
                 ))}
@@ -189,7 +219,7 @@ function MasterTable({ kind, title, canEdit }) {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{isLocations ? labelOf(row) : row.name}</p>
-                <p className="text-slate-500">{config.listFields.filter((f) => f.key !== "name" && row[f.key]).map((f) => row[f.key]).join(" · ")}</p>
+                <p className="text-slate-500">{config.listFields.filter((f) => f.key !== "name" && row[f.key]).map((f) => cellValue(row, f.key)).join(" · ")}</p>
                 <p className="mt-1 text-xs text-slate-500">ใช้งานอยู่: {usageText(row.usage)}</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
@@ -226,6 +256,29 @@ function MasterTable({ kind, title, canEdit }) {
                   <span className="mt-1 block text-xs font-normal text-slate-500">เลือกสาขาเมื่อเป็นห้อง เช่น ห้องประชุม ห้อง Server · ใช้กับ Asset ส่วนกลาง</span>
                 </label>
               )}
+              {isAssetTypes && (
+                <label className="block text-sm font-medium text-slate-700">
+                  หมวด *
+                  <select required className={inputClass} value={editor.category_id ?? ""} onChange={(e) => setEditor({ ...editor, category_id: e.target.value })}>
+                    <option value="">-- เลือกหมวด --</option>
+                    {categories.filter((category) => category.is_active || String(category.id) === String(editor.category_id)).map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name} ({formTypeLabel(category.form_type)}){category.is_active ? "" : " · ปิดใช้งาน"}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-slate-500">เพิ่มหรือแก้หมวดได้ที่เมนู “หมวด Asset”</span>
+                </label>
+              )}
+              {isCategories && (
+                <label className="block text-sm font-medium text-slate-700">
+                  แบบฟอร์ม *
+                  <select className={inputClass} value={editor.form_type ?? "general"} onChange={(e) => setEditor({ ...editor, form_type: e.target.value })}>
+                    {FORM_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-slate-500">{FORM_TYPES.find((type) => type.value === (editor.form_type ?? "general"))?.hint}</span>
+                </label>
+              )}
               {Object.entries(config.fields).map(([field, max]) => {
                 const required = field === "name" || (kind === "asset_types" && field === "prefix");
                 const props = {
@@ -247,6 +300,11 @@ function MasterTable({ kind, title, canEdit }) {
               {prefixChanged && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                   รหัส Asset ที่ออกไปแล้วจะไม่เปลี่ยนตาม Prefix ใหม่ Prefix ใหม่มีผลกับเครื่องที่เพิ่มหลังจากนี้เท่านั้น
+                </p>
+              )}
+              {formTypeChanged && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  เปลี่ยนแบบฟอร์มแล้ว ข้อมูลเดิมยังอยู่ครบ แต่หน้าเพิ่ม/แก้ไข/รายละเอียดของ Asset ในหมวดนี้จะแสดงช่องตามแบบฟอร์มใหม่
                 </p>
               )}
               {deactivating && (

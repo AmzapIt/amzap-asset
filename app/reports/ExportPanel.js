@@ -51,6 +51,8 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   const [reportSearch, setReportSearch] = useState("");
   const [handoverSearch, setHandoverSearch] = useState("");
   const [status, setStatus] = useState("");
+  // หมวด: it / machinery / office · "" = ทุกหมวด
+  const [category, setCategory] = useState("");
   const [holder, setHolder] = useState("");
   const [location, setLocation] = useState("");
   const [recipient, setRecipient] = useState(initialRecipient);
@@ -75,6 +77,11 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   );
 
   const locationOptions = useMemo(() => locationFilterOptions(assets), [assets]);
+  // หมวดที่มีเครื่องอยู่จริง เรียงตามลำดับใน Master (asset_category_id)
+  const categories = useMemo(() => [...new Map(assets
+    .filter((asset) => asset.asset_category)
+    .sort((a, b) => Number(a.asset_category_id) - Number(b.asset_category_id))
+    .map((asset) => [asset.asset_category, true])).keys()], [assets]);
 
   const recipientUsers = useMemo(
     () => users.filter((user) => canSelectHandoverRecipient(user, form.kind)),
@@ -91,13 +98,14 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
             : asset.current_holder_id === holder);
 
         return (
+          (!category || asset.asset_category === category) &&
           (!status || asset.status === status) &&
           matchesLocation(asset, location) &&
           holderMatches &&
           matchesAsset(asset, reportSearch)
         );
       }),
-    [assets, holder, location, reportSearch, status],
+    [assets, category, holder, location, reportSearch, status],
   );
 
   const recipientAssets = useMemo(
@@ -264,7 +272,7 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
           </p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_240px_280px]">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_170px_180px_220px_260px]">
           <label className="text-sm font-medium">
             ค้นหา
             <input
@@ -276,6 +284,24 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
               }
               placeholder="Asset Code, ชื่อ, Serial หรือผู้ครอบครองปัจจุบัน"
             />
+          </label>
+
+          <label className="text-sm font-medium">
+            หมวด
+            <select
+              className="mt-1 block w-full rounded-lg border border-slate-200 bg-slate-50 p-3 outline-none focus:border-blue-500"
+              value={category}
+              onChange={(event) =>
+                changeReportFilter(setCategory, event.target.value)
+              }
+            >
+              <option value="">ทุกหมวด</option>
+              {categories.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label className="text-sm font-medium">

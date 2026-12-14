@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import DashboardBars from "./components/DashboardBars";
 import RefreshDashboard from "./components/RefreshDashboard";
 import { getAccessorySummary } from "@/lib/accessory-summary";
-import { getReportAssets } from "@/lib/asset-report";
+import { getAssetCategoryNames, getReportAssets } from "@/lib/asset-report";
 import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { getRecentActivity } from "@/lib/dashboard";
 import { assetListHref, summarizeAssets } from "@/lib/dashboard-summary";
@@ -25,31 +25,39 @@ const ACTIVITY_LABELS = {
 const card = "min-w-0 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm sm:p-6";
 const number = (value) => Number(value).toLocaleString("th-TH");
 
-async function load() {
-  const [account, assets, accessories, activity] = await Promise.all([
-    workflowPageAccount(), getReportAssets(), getAccessorySummary(), getRecentActivity(),
+async function load(requested) {
+  const [account, allAssets, accessories, activity, categoryNames] = await Promise.all([
+    workflowPageAccount(), getReportAssets(), getAccessorySummary(), getRecentActivity(), getAssetCategoryNames(),
   ]);
+  // หมวดที่ไม่รู้จักจาก URL ถือว่าไม่ได้เลือก
+  const category = categoryNames.includes(requested) ? requested : "";
   const loadedAt = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
   }).format(new Date()).replace(",", "");
-  return { account, accessories, activity, loadedAt, data: summarizeAssets(assets) };
+  // หมวดที่เลือกใน Dashboard · ไม่เลือก = ทุกหมวด
+  const assets = category ? allAssets.filter((asset) => asset.asset_category === category) : allAssets;
+  const categoryCounts = Object.fromEntries(categoryNames.map((name) =>
+    [name, allAssets.filter((asset) => asset.asset_category === name).length]));
+  return { account, accessories, activity, loadedAt, category, categoryNames, categoryCounts, total: allAssets.length, data: summarizeAssets(assets) };
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }) {
+  const params = await searchParams;
   let result;
-  try { result = await load(); }
+  try { result = await load(typeof params?.category === "string" ? params.category : ""); }
   catch (error) {
     unstable_rethrow(error); // ให้ redirect ไปหน้า login ทำงานตามปกติ
     console.error("Load dashboard failed", error);
     // โหลดไม่สำเร็จไม่ใช่ไม่มีข้อมูล ห้ามแสดงเลข 0
     return <main className="px-4 py-5 sm:px-6 sm:py-8"><h1 className="text-2xl font-bold sm:text-3xl">Dashboard</h1><p role="alert" className="mt-6 rounded bg-red-50 p-4 text-red-700">ไม่สามารถโหลด Dashboard ได้ กรุณาลองใหม่</p><Link href="/" className="mt-4 inline-block text-blue-700 underline">โหลดใหม่</Link></main>;
   }
-  const { account, accessories, activity, loadedAt, data } = result;
+  const { account, accessories, activity, loadedAt, category, categoryNames, categoryCounts, total, data } = result;
+  const link = (filters = {}) => assetListHref({ ...filters, category });
   const specsPercent = data.specs.total ? Math.round((data.specs.imported / data.specs.total) * 100) : 0;
   const tiles = [
-    { label: "ทรัพย์สินทั้งหมด", count: data.total, href: assetListHref() },
+    { label: "ทรัพย์สินทั้งหมด", count: data.total, href: link() },
     ...data.statuses.map(({ status, count }) => ({
-      label: STATUS_LABELS[status] || status, count, href: assetListHref({ status }),
+      label: STATUS_LABELS[status] || status, count, href: link({ status }),
       note: status === "In Use" && data.total
         ? [`${Math.round((count / data.total) * 100)}% ของทั้งหมด`, data.shared ? `ส่วนกลาง ${number(data.shared)}` : ""].filter(Boolean).join(" · ")
         : "",
@@ -70,7 +78,18 @@ export default async function Home() {
           </div>
         </header>
 
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">ภาพรวม</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">ภาพรวม</h2>
+          {/* หมวด: กดแล้วตัวเลขทั้งหน้าและลิงก์ไปหน้า Assets ใช้หมวดนั้น */}
+          <nav aria-label="หมวด Asset" className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1">
+            {[{ value: "", label: "ทั้งหมด" }, ...categoryNames.map((name) => ({ value: name, label: name }))].map(({ value, label }) => (
+              <Link key={value || "all"} href={value ? `/?${new URLSearchParams({ category: value })}` : "/"} aria-current={category === value ? "page" : undefined}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${category === value ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+                {label} ({number(value ? categoryCounts[value] : total)})
+              </Link>
+            ))}
+          </nav>
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
           {tiles.map(({ label, count, href, note }) => (
             <Link key={label} href={href} className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm transition hover:border-blue-400 sm:p-5">
@@ -82,8 +101,8 @@ export default async function Home() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <DashboardBars title="Asset ตามประเภท" rows={data.types} filterKey="type" emptyName="ไม่ระบุประเภท" />
-          <DashboardBars title="Asset ตามสถานที่" rows={data.locations} filterKey="location" emptyName="ยังไม่ระบุสถานที่" />
+          <DashboardBars title="Asset ตามประเภท" rows={data.types} filterKey="type" emptyName="ไม่ระบุประเภท" baseFilters={{ category }} />
+          <DashboardBars title="Asset ตามสถานที่" rows={data.locations} filterKey="location" emptyName="ยังไม่ระบุสถานที่" baseFilters={{ category }} />
         </div>
 
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">งานของ IT</h2>
@@ -94,7 +113,7 @@ export default async function Home() {
               {data.issues.map(({ key, label, done, count }) => (
                 <li key={key}>
                   {count > 0 ? (
-                    <Link href={assetListHref({ issue: key })} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
+                    <Link href={link({ issue: key })} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
                       <span>{label}</span>
                       <span className="font-bold">{number(count)} <span aria-hidden="true" className="text-slate-400">›</span></span>
                     </Link>
@@ -113,7 +132,7 @@ export default async function Home() {
             <ul className="mt-3 divide-y divide-slate-100">
               {data.stock.map(({ name, count }) => (
                 <li key={name || "__none__"}>
-                  <Link href={assetListHref({ type: name, status: "In Stock" })} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
+                  <Link href={link({ type: name, status: "In Stock" })} className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm hover:bg-slate-50">
                     <span>{name || "ไม่ระบุประเภท"}</span><span className="font-bold">{number(count)}</span>
                   </Link>
                 </li>
@@ -128,7 +147,7 @@ export default async function Home() {
               <p className="mt-3"><span className="text-3xl font-bold">{number(data.specs.imported)}</span> <span className="text-slate-500">/ {number(data.specs.total)} เครื่อง ({specsPercent}%)</span></p>
               <div className="mt-2 h-3 rounded bg-slate-100"><div className="h-3 rounded bg-[#2a78d6]" style={{ width: `${specsPercent}%` }} /></div>
               {data.specs.total > data.specs.imported && (
-                <Link href={assetListHref({ issue: "noSpecs" })} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">
+                <Link href={link({ issue: "noSpecs" })} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-blue-700 hover:underline">
                   เหลือ {number(data.specs.total - data.specs.imported)} เครื่อง ›
                 </Link>
               )}

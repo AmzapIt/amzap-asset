@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { getItStockLocation } from "@/lib/it-stock";
 import { parseSubtypeId, validateAssetSubtype } from "@/lib/asset-subtypes";
 import { AssetWorkflowError } from "@/lib/asset-scan";
+import { parseAssetDetails, typeLayout } from "@/lib/asset-categories";
 import {
   parseAssetAdditional,
   saveAssetAdditional,
@@ -25,6 +26,13 @@ export const runtime = "nodejs";
 // ถ้าเป็นข้อความว่าง จะเปลี่ยนเป็น null
 function text(value) {
   return typeof value === "string" ? value.trim() || null : null;
+}
+
+// ID ของ Master Data (bigint เป็นข้อความ) · ว่าง = null
+function optionalId(value) {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^[1-9]\d{0,18}$/.test(value)) throw new Error("รหัสอ้างอิงไม่ถูกต้อง");
+  return value;
 }
 
 // ตรวจสอบว่าวันที่เป็น yyyy-mm-dd และเป็นวันที่จริง
@@ -177,6 +185,22 @@ export async function POST(request) {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 400 });
   }
+
+  // หมวดที่ไม่ใช่ IT: ใช้งานอยู่แล้ว = มอบเป็นของส่วนกลาง ณ สถานที่ที่เลือกทันที
+  if (body.placement != null && !["in_use", "stock"].includes(body.placement)) {
+    return Response.json({ error: "สถานะตอนลงทะเบียนไม่ถูกต้อง" }, { status: 400 });
+  }
+  let installLocationId;
+  let responsibleDepartmentId;
+  try {
+    installLocationId = optionalId(body.installLocationId);
+    responsibleDepartmentId = optionalId(body.responsibleDepartmentId);
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 400 });
+  }
+  if (body.placement === "in_use" && !installLocationId) {
+    return Response.json({ error: "กรุณาเลือกสถานที่ติดตั้ง" }, { status: 400 });
+  }
   if (additional.maintenance?.sentAt) {
     return Response.json(
       { error: "กรุณาสร้าง Asset และรับเข้าคลัง IT ก่อนบันทึกการส่งซ่อม" },
@@ -192,8 +216,9 @@ export async function POST(request) {
     // เช่น "Monitor" → id = 3
     const [typeResult, registrationSiteResult] = await Promise.all([
       query(
-        `SELECT id, prefix
-         FROM public.asset_types
+        `SELECT t.id, t.prefix, c.form_type
+         FROM public.asset_types t
+         JOIN public.asset_categories c ON c.id = t.category_id AND c.is_active
          WHERE name = $1
            AND is_active = true`,
         [type],
@@ -221,6 +246,17 @@ export async function POST(request) {
 
     // เอา ID ของประเภทมาใช้เป็น Foreign Key
     const assetTypeId = typeResult.rows[0].id;
+    const layout = typeLayout(typeResult.rows[0]);
+    const installed = !layout.isIt && body.placement === "in_use";
+    if (layout.isIt && body.placement === "in_use") {
+      return Response.json({ error: "อุปกรณ์ IT ต้องรับเข้าคลัง IT ก่อนมอบหมาย" }, { status: 400 });
+    }
+    let details;
+    try {
+      details = parseAssetDetails(body.details, typeResult.rows[0]);
+    } catch (error) {
+      return Response.json({ error: error.message }, { status: 400 });
+    }
     let subtypeId;
     try {
       subtypeId = await validateAssetSubtype({ query }, parseSubtypeId(body.subtypeId), assetTypeId);
@@ -264,6 +300,7 @@ export async function POST(request) {
       ["owning_department_id", text(body.department)],
       ["location_id", null],
       ["vendor_id", text(body.vendor)],
+      ["details", JSON.stringify(details)],
     ];
 
     // Server ประกอบรหัสเต็มจาก Site + Prefix + เลข 3 หลักที่ผ่าน Validation
@@ -316,11 +353,54 @@ export async function POST(request) {
         `INSERT INTO public.asset_stock_receipts
          (asset_id,receipt_type,receipt_date,asset_condition,reason,received_by_account_id)
          VALUES ($1,'new',(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date,'ready',$2,$3)`,
-        [result.rows[0].id, "รับเครื่องใหม่เข้าคลัง IT", String(session.user.id)],
+        [result.rows[0].id, installed ? "ลงทะเบียน Asset ที่ใช้งานอยู่แล้ว" : "รับเครื่องใหม่เข้าคลัง IT", String(session.user.id)],
       );
+      let installedLabel = null;
+      if (installed) {
+        // ผูกเป็น Asset ส่วนกลาง (assignment_type='shared') แบบเดียวกับปุ่มมอบหมายในหน้า Asset Detail
+        if (installLocationId === String(itStock.id)) {
+          throw new AssetWorkflowError("เลือกสถานที่ติดตั้ง ไม่ใช่คลัง IT", 400);
+        }
+        const location = (await client.query(
+          "SELECT public.location_label(id) AS label FROM public.locations WHERE id=$1 AND is_active FOR SHARE",
+          [installLocationId],
+        )).rows[0];
+        if (!location) throw new AssetWorkflowError("ไม่พบสถานที่ติดตั้ง หรือถูกปิดใช้งาน", 400);
+        if (responsibleDepartmentId && !(await client.query(
+          "SELECT id FROM public.departments WHERE id=$1 AND is_active FOR SHARE",
+          [responsibleDepartmentId],
+        )).rowCount) throw new AssetWorkflowError("ไม่พบแผนกที่ดูแล หรือแผนกถูกปิดใช้งาน", 400);
+        const assignment = (await client.query(
+          `INSERT INTO public.asset_assignments(asset_id,assigned_to,department_id,location_id,assigned_date,assignment_notes,assignment_type)
+           VALUES($1,NULL,$2,$3,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date,$4,'shared') RETURNING id,assigned_date::text AS assigned_date`,
+          [result.rows[0].id, responsibleDepartmentId, installLocationId, "ลงทะเบียนพร้อมติดตั้ง"],
+        )).rows[0];
+        await client.query(
+          "UPDATE public.assets SET status='In Use',location_id=$2,asset_owner_id=NULL WHERE id=$1",
+          [result.rows[0].id, installLocationId],
+        );
+        await client.query(
+          `INSERT INTO public.asset_audit_logs
+            (asset_id,record_id,table_name,action,old_values,new_values,changed_by_account_id)
+           VALUES ($1,$1,'assets','ISSUE',$2::jsonb,$3::jsonb,$4)`,
+          [
+            result.rows[0].id,
+            JSON.stringify({ status: "In Stock", location_id: itStock.id, asset_owner_id: null }),
+            JSON.stringify({
+              status: "In Use", location_id: installLocationId, asset_owner_id: null,
+              assignment_id: assignment.id, date: assignment.assigned_date,
+              assignment_type: "shared", department_id: responsibleDepartmentId,
+            }),
+            String(session.user.id),
+          ],
+        );
+        installedLabel = location.label;
+      }
       await client.query("COMMIT");
-      await logAction({ category: "asset", action: "เพิ่ม Asset ใหม่เข้าคลัง IT", assetId: result.rows[0].id,
-        detail: result.rows[0].asset_name, accountId: String(session.user.id) });
+      await logAction({ category: "asset",
+        action: installed ? "ลงทะเบียน Asset ที่ใช้งานอยู่แล้ว" : "เพิ่ม Asset ใหม่เข้าคลัง IT", assetId: result.rows[0].id,
+        detail: installed ? `${result.rows[0].asset_name} · ติดตั้งที่ ${installedLabel}` : result.rows[0].asset_name,
+        accountId: String(session.user.id) });
 
     // 6. PostgreSQL INSERT สำเร็จ
     // RETURNING จะส่งข้อมูล Asset ที่เพิ่งสร้างกลับมา
@@ -328,6 +408,7 @@ export async function POST(request) {
         {
           success: true,
           asset: result.rows[0],
+          placement: installed ? "in_use" : "stock",
         },
         { status: 201 },
       );
@@ -338,6 +419,9 @@ export async function POST(request) {
       client.release();
     }
   } catch (error) {
+    if (error instanceof AssetWorkflowError) {
+      return Response.json({ error: error.message }, { status: error.status || 400 });
+    }
     // ถ้า SQL หรือ Database มีปัญหา
     // ให้ดูรายละเอียดจริงใน Terminal
     console.error("Save asset error:", error);

@@ -9,6 +9,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { query } from "@/lib/db";
 import { formatUserDisplayName } from "@/lib/user-display";
+import { detailEntries, typeLayout } from "@/lib/asset-categories";
 import { isViewableAssetDocumentUrl, orderAssetPhotos } from "@/lib/asset-photo-links";
 
 // ใช้ Node.js เพราะหน้านี้เชื่อม PostgreSQL ผ่าน pg
@@ -167,6 +168,9 @@ async function getAssetDetail(id) {
 
       -- ชื่อประเภท Asset และประเภทย่อย
       t.name AS asset_type,
+      t.prefix AS asset_type_prefix,
+      category.name AS asset_category,
+      category.form_type AS asset_form_type,
       subtype.name AS asset_subtype,
       registration_site.site_code AS registration_site_code,
       registration_site.name AS registration_site_name,
@@ -187,6 +191,8 @@ async function getAssetDetail(id) {
 
     LEFT JOIN public.asset_types t
       ON t.id = a.asset_type_id
+    LEFT JOIN public.asset_categories category
+      ON category.id = t.category_id
 
     LEFT JOIN public.asset_subtypes subtype
       ON subtype.id = a.subtype_id
@@ -488,6 +494,11 @@ export default async function AssetDetailPage({ params }) {
       .join(" / ");
   }
 
+  // หมวด IT แสดงส่วนเทคนิคเดิม · หมวดอื่นแสดงรายละเอียดเฉพาะ (assets.details)
+  const assetTypeMeta = { prefix: asset.asset_type_prefix, form_type: asset.asset_form_type };
+  const layout = typeLayout(assetTypeMeta);
+  const detailRows = detailEntries(asset.details, assetTypeMeta);
+
   // Asset Owner ของรายการใหม่จะตรงกับผู้ครอบครองใน Assignment
   const ownerName = asset.asset_owner_id == null
     ? "ไม่มี Asset Owner"
@@ -616,14 +627,15 @@ export default async function AssetDetailPage({ params }) {
                   ? `${asset.registration_site_code} — ${asset.registration_site_name}`
                   : "ยังไม่ได้กำหนด",
               ],
+              ["หมวด", asset.asset_category],
               ["ประเภทอุปกรณ์", asset.asset_type],
               ["ประเภทย่อย", asset.asset_subtype],
               ["ชื่อทรัพย์สิน", asset.asset_name],
               ["Asset Owner", ownerName],
               ["ยี่ห้อ", asset.brand],
               ["รุ่น", asset.model],
-              ["Serial Number", asset.serial_number],
-              ["Computer Name", asset.computer_name],
+              ...(layout.serial || asset.serial_number ? [["Serial Number", asset.serial_number]] : []),
+              ...(layout.isIt ? [["Computer Name", asset.computer_name]] : []),
               ["สถานะ", asset.status],
               ["วันที่รับเข้า", formatDate(asset.received_date)],
               ["รายละเอียด", asset.description],
@@ -817,7 +829,17 @@ export default async function AssetDetailPage({ params }) {
           />
         </DetailSection>
 
-        {/* ================= TECHNICAL ================= */}
+        {/* ================= รายละเอียดเฉพาะ (หมวดที่ไม่ใช่ IT) ================= */}
+        {!layout.isIt && (
+          <DetailSection title="รายละเอียดเฉพาะ">
+            {detailRows.length ? <InfoGrid rows={detailRows} /> : (
+              <p className="text-sm text-gray-500">ยังไม่มีรายละเอียดเฉพาะ แก้ไขได้จากปุ่มแก้ไข Asset</p>
+            )}
+          </DetailSection>
+        )}
+
+        {/* ================= TECHNICAL / SOFTWARE / SECURITY: เฉพาะหมวด IT ================= */}
+        {layout.isIt && (<>
         <DetailSection title="Technical Information">
           {!technicalTableExists ? (
             <p className="text-sm text-gray-500">
@@ -901,6 +923,7 @@ export default async function AssetDetailPage({ params }) {
             />
           )}
         </DetailSection>
+        </>)}
 
         {/* ================= DOCUMENTS & HISTORY ================= */}
         <DetailSection title="Documents & History">

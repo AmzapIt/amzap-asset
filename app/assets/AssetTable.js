@@ -108,9 +108,13 @@ function holderLabel(asset) {
   return asset.current_holder || "-";
 }
 
-export default function AssetTable({ assets, linkFilters = null, today = "" }) {
+// categories: ชื่อหมวดจาก Master เรียงตามลำดับที่สร้าง (getAssetCategoryNames)
+export default function AssetTable({ assets, categories = [], linkFilters = null, today = "" }) {
   // เก็บข้อความที่ผู้ใช้พิมพ์ค้นหา
   const [searchText, setSearchText] = useState("");
+
+  // หมวด: ชื่อหมวดจาก Master · "" = ทุกหมวด
+  const [selectedCategory, setSelectedCategory] = useState(linkFilters?.category || "");
 
   // เก็บประเภทที่เลือก เช่น Monitor
   const [selectedType, setSelectedType] = useState(linkFilters?.type || "");
@@ -182,12 +186,13 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
 
           if (stored && typeof stored === "object" && !Array.isArray(stored)) {
             setSearchText(storedText(stored.searchText));
+            setSelectedCategory(storedText(stored.selectedCategory));
             setSelectedType(storedText(stored.selectedType));
             setSelectedSubtype(storedText(stored.selectedSubtype));
             setSelectedStatus(storedText(stored.selectedStatus));
             setSelectedLocation(storedText(stored.selectedLocation));
             setSelectedHolder(
-              ["", "assigned", "unassigned"].includes(stored.selectedHolder)
+              ["", "assigned", "shared", "unassigned"].includes(stored.selectedHolder)
                 ? stored.selectedHolder
                 : "",
             );
@@ -223,6 +228,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
         ASSET_LIST_STORAGE_KEY,
         JSON.stringify({
           searchText,
+          selectedCategory,
           selectedType,
           selectedSubtype,
           selectedStatus,
@@ -237,6 +243,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
   }, [
     hasRestoredFilters,
     searchText,
+    selectedCategory,
     selectedHolder,
     selectedLocation,
     selectedStatus,
@@ -258,8 +265,11 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
     const distinct = (key) => [...new Set(assets.map((asset) => asset[key]).filter(Boolean))].sort(compareNaturalText);
 
     // ตัวเลือกมาจากข้อมูลทั้งหมด จึงไม่หายไปเมื่อกรอง (ตัวที่ไม่มีเครื่องตรงเงื่อนไขแสดงเป็น 0)
+    // ประเภท → หมวด ใช้ซ่อนประเภทที่ไม่อยู่ในหมวดที่เลือก
+    const typeCategory = new Map(assets.map((asset) => [asset.asset_type, asset.asset_category]));
     return {
       types: distinct("asset_type"),
+      typeCategory,
       statuses: [...knownStatuses, ...additionalStatuses],
       locations: distinct("location"),
       hasUnlocated: assets.some((asset) => !asset.location),
@@ -284,12 +294,13 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
   const activeFilters = useMemo(() => ({
     search: searchText,
     issue: issue ? linkFilters.issue : "",
+    category: selectedCategory,
     type: selectedType,
     subtype: selectedSubtype,
     status: selectedStatus,
     location: selectedLocation,
     holder: selectedHolder,
-  }), [issue, linkFilters, searchText, selectedHolder, selectedLocation, selectedStatus, selectedSubtype, selectedType]);
+  }), [issue, linkFilters, searchText, selectedCategory, selectedHolder, selectedLocation, selectedStatus, selectedSubtype, selectedType]);
 
   const filteredAssets = useMemo(
     () => filterAssets(assets, activeFilters, { today }),
@@ -418,6 +429,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
 
   const activeFilterCount = [
     searchText.trim(),
+    selectedCategory,
     selectedType,
     selectedSubtype,
     selectedStatus,
@@ -434,6 +446,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
       return;
     }
     setSearchText("");
+    setSelectedCategory("");
     setSelectedType("");
     setSelectedSubtype("");
     setSelectedStatus("");
@@ -461,7 +474,31 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
             </p>
           )}
 
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {/* หมวด: กดสลับได้ทันที · ตัวเลขนับตามตัวกรองอื่นที่เลือกอยู่ */}
+            <div role="group" aria-label="หมวด Asset" className="flex w-full flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:w-auto">
+              {[{ value: "", label: "ทั้งหมด" }, ...categories.map((name) => ({ value: name, label: name }))].map((category) => {
+                const active = selectedCategory === category.value;
+                return (
+                  <button
+                    key={category.value || "all"}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSelectedCategory(category.value);
+                      // ประเภทที่เลือกไว้อาจไม่อยู่ในหมวดใหม่
+                      if (category.value && selectedType && filterOptions.typeCategory.get(selectedType) !== category.value) {
+                        setSelectedType("");
+                        setSelectedSubtype("");
+                      }
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-blue-500 ${active ? "bg-slate-900 text-white" : counts.category[category.value] ? "text-slate-700 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-100"}`}
+                  >
+                    {category.label} ({counts.category[category.value] ?? 0})
+                  </button>
+                );
+              })}
+            </div>
             <button
               type="button"
               onClick={refreshAssets}
@@ -526,7 +563,7 @@ export default function AssetTable({ assets, linkFilters = null, today = "" }) {
           >
             <option value="">ทุกประเภท ({counts.type[""]})</option>
 
-            {filterOptions.types.map((type) => (
+            {filterOptions.types.filter((type) => !selectedCategory || filterOptions.typeCategory.get(type) === selectedCategory).map((type) => (
               <option
                 key={type}
                 value={type}

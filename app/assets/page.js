@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getReportAssets } from "@/lib/asset-report";
+import { getAssetCategoryNames, getReportAssets } from "@/lib/asset-report";
 import AssetTable from "./AssetTable";
 import { bangkokToday, parseAssetLinkFilters } from "@/lib/dashboard-summary";
 
@@ -20,11 +20,14 @@ export default async function AssetsPage({ searchParams }) {
   // ตัวกรองจากลิงก์ใน Dashboard เช่น ?status=In+Stock
   const linkFilters = parseAssetLinkFilters(await searchParams);
   let assets = [];
+  let categories = [];
   let loadError = false;
 
   try {
     // ใช้ข้อมูลชุดเดียวกับ Export และแปลงวันที่เฉพาะเพื่อแสดงในตารางเดิม
-    assets = (await getReportAssets()).map(asset => ({
+    let rows;
+    [rows, categories] = await Promise.all([getReportAssets(), getAssetCategoryNames()]);
+    assets = rows.map(asset => ({
       ...asset,
       received_date: asset.received_date ? asset.received_date.split("-").reverse().join("/") : null,
     }));
@@ -86,6 +89,7 @@ export default async function AssetsPage({ searchParams }) {
           <AssetTable
             key={JSON.stringify(linkFilters)}
             assets={assets}
+            categories={categories}
             linkFilters={linkFilters}
             today={bangkokToday()}
           />
