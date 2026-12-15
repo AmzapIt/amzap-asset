@@ -15,7 +15,8 @@ export default function MovementForm({
   currentOwnerId,
   currentOwnerName,
   assetStatus,
-  itStockLocationId,
+  // คลังทั้งหมด (migration 045): ของที่ใช้งานอยู่เข้าคลังต้องรับคืน · ของในคลังออกไปที่อื่นต้องมอบหมาย
+  stockLocationIds = [],
   locations,
   departments,
   today,
@@ -30,10 +31,9 @@ export default function MovementForm({
   const [toDepartmentId, setToDepartmentId] = useState(
     idValue(currentDepartmentId),
   );
+  const isStock = (locationId) => locationId != null && stockLocationIds.includes(String(locationId));
   const movementLocations = locations.filter((location) =>
-    !(assetStatus === "In Use" &&
-      String(location.id) === String(itStockLocationId) &&
-      String(currentLocationId) !== String(itStockLocationId)),
+    !(assetStatus === "In Use" && isStock(location.id) && !isStock(currentLocationId)),
   );
 
   if (!canWrite) {
@@ -106,7 +106,7 @@ export default function MovementForm({
         <h3 className="font-semibold text-slate-900">บันทึก Asset Movement</h3>
         <p className="mt-1 text-sm text-slate-600">
           เปลี่ยนสถานที่หรือหน่วยงานเจ้าของพร้อมเก็บค่าก่อน–หลัง
-          หากต้องเปลี่ยนผู้ครอบครอง ให้รับคืนเข้าคลัง IT ก่อนแล้วจึงเบิกให้คนใหม่ผ่าน
+          ของที่อยู่ในคลังย้ายไปคลังอื่นได้จากที่นี่ · หากต้องเปลี่ยนผู้ครอบครอง ให้รับคืนเข้าคลังก่อนแล้วจึงเบิกให้คนใหม่ผ่าน
           <a href="#asset-action" className="ml-1 font-medium text-blue-700 underline">ดำเนินการ Asset ด้านบน</a>
         </p>
       </div>
@@ -125,8 +125,8 @@ export default function MovementForm({
                 key={location.id}
                 value={location.id}
                 disabled={
-                  (assetStatus === "In Use" && String(location.id) === String(itStockLocationId)) ||
-                  (assetStatus === "In Stock" && String(currentLocationId) === String(itStockLocationId) && String(location.id) !== String(itStockLocationId))
+                  (assetStatus === "In Use" && isStock(location.id)) ||
+                  (assetStatus === "In Stock" && isStock(currentLocationId) && !isStock(location.id))
                 }
               >
                 {[location.label ?? location.name, location.building, location.floor, location.room]

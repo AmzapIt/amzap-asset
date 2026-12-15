@@ -19,10 +19,14 @@ import {
   Lock,
   LogOut,
   Menu,
+  PackageCheck,
+  PackageMinus,
+  PackagePlus,
   Package,
   Printer,
   Settings,
   Undo2,
+  Warehouse,
   UserMinus,
   Users,
   X,
@@ -35,22 +39,24 @@ import { logoutAction } from "@/app/actions/auth";
 function menuGroups(role) {
   const operational = ["Admin", "IT Staff"].includes(role);
   const only = (allowed, items) => (allowed ? items : []);
+  // แยกกลุ่มตามงาน แสดงทุกเมนู · งานหลัก (รับ–จ่าย–คืน) อยู่บนสุด
   return [
     {
-      title: "งานประจำ",
+      title: "งานหลัก",
       items: [
         { href: "/", label: "Dashboard", icon: LayoutDashboard },
-        { href: "/assets", label: "รายการ Asset", icon: Package },
-        { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck },
         ...only(operational, [
-          { href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList },
-          { href: "/labels", label: "ติดสติ๊กเกอร์", icon: Printer },
+          { href: "/receive", label: "รับของเข้า", icon: PackagePlus, also: ["/assets/add"] },
+          { href: "/issue", label: "จ่ายของ", icon: PackageMinus },
+          { href: "/return", label: "รับคืน", icon: PackageCheck },
         ]),
       ],
     },
     {
-      title: "คลัง",
+      title: "ทรัพย์สิน",
       items: [
+        { href: "/assets", label: "รายการ Asset", icon: Package },
+        { href: "/stock", label: "คลัง", icon: Warehouse },
         // Consumables เป็นแท็บในหน้า Accessories (/consumables พาไปแท็บนั้น)
         { href: "/accessories", label: "Accessories / Consumables", icon: Boxes, also: ["/consumables"] },
         { href: "/licenses", label: "License", icon: KeyRound },
@@ -66,17 +72,25 @@ function menuGroups(role) {
     {
       title: "เอกสาร",
       items: [
-        { href: "/reports/requisitions", label: "ใบขอเบิก", icon: FileText },
         { href: "/reports/handover", label: "ใบรับมอบ", icon: Handshake },
         ...only(operational, [{ href: "/reports/return-forms", label: "ใบคืนทรัพย์สิน", icon: Undo2 }]),
         { href: "/reports/verifications", label: "ใบตรวจยืนยัน", icon: BadgeCheck },
+        { href: "/reports/requisitions", label: "ใบขอเบิก (เก่า)", icon: FileText },
+      ],
+    },
+    {
+      title: "ตรวจสอบ",
+      items: [
+        ...only(operational, [{ href: "/labels", label: "ติดสติ๊กเกอร์", icon: Printer }]),
+        { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck },
+        ...only(operational, [{ href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList }]),
       ],
     },
     {
       title: "รายงาน",
       items: [
         { href: "/reports/assets", label: "Export Asset", icon: Download },
-        ...only(operational, [{ href: "/reports/custody", label: "ผู้ถือครองและประวัติเบิก–คืน", icon: History }]),
+        ...only(operational, [{ href: "/reports/custody", label: "ประวัติเบิก–คืน", icon: History }]),
       ],
     },
     {

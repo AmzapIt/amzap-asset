@@ -18,7 +18,10 @@ const usageText = (usage = []) => {
 };
 const usageTotal = (usage = []) => usage.reduce((sum, item) => sum + item.count, 0);
 // ค่าที่แสดงในตาราง · หมวดเก็บเป็นรหัส (it/machinery/office) จึงแปลงเป็นชื่อ
-const cellValue = (row, key) => (key === "form_type" ? formTypeLabel(row.form_type) : row[key]);
+const cellValue = (row, key) => (key === "form_type" ? formTypeLabel(row.form_type)
+  : key === "is_stock" ? (row.is_stock ? "✓ คลัง" : "")
+  : key === "default_stock_name" ? (row.default_stock_name || "คลัง IT")
+  : row[key]);
 
 export default function MasterDataManager({ kind, counts = {}, canEdit = false, canEditSubtypes = false }) {
   const kindLabel = Object.fromEntries(MASTER_KINDS)[kind];
@@ -76,6 +79,21 @@ function MasterTable({ kind, title, canEdit }) {
     return () => controller.abort();
   }, [kind]);
 
+  // หมวด Asset เลือกคลังเริ่มต้นจากสถานที่ที่เป็นคลัง
+  const [stocks, setStocks] = useState([]);
+  useEffect(() => {
+    if (kind !== "asset_categories") return undefined;
+    const controller = new AbortController();
+    fetch("/api/master/locations", { signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "โหลดคลังไม่สำเร็จ");
+        setStocks((data.rows || []).filter((row) => row.is_stock && row.is_active));
+      })
+      .catch((e) => { if (e.name !== "AbortError") setLoadError(e.message || "โหลดคลังไม่สำเร็จ"); });
+    return () => controller.abort();
+  }, [kind]);
+
   // ประเภท Asset เลือกหมวดจาก Master หมวด Asset
   const [categories, setCategories] = useState([]);
   useEffect(() => {
@@ -117,9 +135,10 @@ function MasterTable({ kind, title, canEdit }) {
   function open(row) {
     const fields = Object.fromEntries(Object.keys(config.fields).map((field) => [field, row?.[field] ?? ""]));
     const next = { ...fields, is_active: row ? row.is_active : true, ...(row ? { id: String(row.id) } : {}),
-      ...(isLocations ? { parent_id: row?.parent_id == null ? "" : String(row.parent_id) } : {}),
+      ...(isLocations ? { parent_id: row?.parent_id == null ? "" : String(row.parent_id), is_stock: row?.is_stock === true } : {}),
       ...(isAssetTypes ? { category_id: row?.category_id == null ? "" : String(row.category_id) } : {}),
-      ...(isCategories ? { form_type: row?.form_type ?? "general" } : {}) };
+      ...(isCategories ? { form_type: row?.form_type ?? "general",
+        default_stock_location_id: row?.default_stock_location_id == null ? "" : String(row.default_stock_location_id) } : {}) };
     setEditor(next);
     setOriginal(row ?? null);
     setError("");
@@ -139,6 +158,10 @@ function MasterTable({ kind, title, canEdit }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "บันทึกไม่สำเร็จ");
       const saved = { ...data.row, usage: original?.usage ?? [] };
+      if (isCategories) {
+        const stock = stocks.find((item) => String(item.id) === String(saved.default_stock_location_id));
+        saved.default_stock_name = stock ? (stock.label || stock.name) : "";
+      }
       if (isAssetTypes) {
         // API คืนเฉพาะ category_id จึงเติมชื่อหมวดจากรายการที่โหลดไว้
         const category = categories.find((item) => String(item.id) === String(saved.category_id));
@@ -277,6 +300,25 @@ function MasterTable({ kind, title, canEdit }) {
                     {FORM_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </select>
                   <span className="mt-1 block text-xs font-normal text-slate-500">{FORM_TYPES.find((type) => type.value === (editor.form_type ?? "general"))?.hint}</span>
+                </label>
+              )}
+              {isCategories && (
+                <label className="block text-sm font-medium text-slate-700">
+                  คลังเริ่มต้น
+                  <select className={inputClass} value={editor.default_stock_location_id ?? ""} onChange={(e) => setEditor({ ...editor, default_stock_location_id: e.target.value })}>
+                    <option value="">คลัง IT</option>
+                    {stocks.map((stock) => <option key={stock.id} value={stock.id}>{stock.label || stock.name}</option>)}
+                  </select>
+                  <span className="mt-1 block text-xs font-normal text-slate-500">ตอนรับของเข้าและรับคืน ระบบเลือกคลังนี้ไว้ให้ เปลี่ยนเองได้ · เพิ่มคลังได้ที่เมนู “สถานที่” (ติ๊ก “เป็นคลัง”)</span>
+                </label>
+              )}
+              {isLocations && (
+                <label className="flex items-start gap-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" className="mt-1" checked={editor.is_stock === true} onChange={(e) => setEditor({ ...editor, is_stock: e.target.checked })} />
+                  <span>
+                    เป็นคลัง
+                    <span className="block text-xs font-normal text-slate-500">เก็บของที่ยังไม่ได้ใช้ (In Stock) เช่น คลัง IT ห้องช่าง คลังเก็บของ · มอบหมายและรับคืนผ่านคลังได้</span>
+                  </span>
                 </label>
               )}
               {Object.entries(config.fields).map(([field, max]) => {

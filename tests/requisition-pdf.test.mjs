@@ -67,3 +67,11 @@ test('handover preview has a watermark and never shows a document number', async
   const pdf = await handoverPdf(...args, { kind:'รับเพิ่ม' }, [], { preview:true });
   assert.equal(pdf.subarray(0,5).toString(), '%PDF-');
 });
+
+test('handover form uses neutral wording so it fits every asset category', () => {
+  const doc = handoverDefinition([{ asset_code: 'AMZAP26-FN-001', asset_type: 'Furniture' }], { full_name: 'ทดสอบ' }, { kind: 'รับเพิ่ม' });
+  const text = JSON.stringify(doc.content);
+  assert.match(text, /แบบฟอร์มรับมอบทรัพย์สินและอุปกรณ์/);
+  assert.match(text, /FM-IT-001 Rev\.00/);
+  assert.doesNotMatch(text, /ฝ่าย IT|อุปกรณ์ IT|IT Asset Handover/);
+});

@@ -20,7 +20,8 @@ export async function GET(request, { params }) {
              FROM public.asset_types t JOIN public.asset_categories c ON c.id=t.category_id
              ORDER BY t.name,t.id`
           : kind === "asset_categories"
-            ? "SELECT * FROM public.asset_categories ORDER BY id"
+            ? `SELECT c.*, public.location_label(c.default_stock_location_id) AS default_stock_name
+               FROM public.asset_categories c ORDER BY c.id`
             : `SELECT * FROM public.${kind} ORDER BY name,id`)).rows, { query }),
     });
   } catch (error) {

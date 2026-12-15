@@ -5,7 +5,7 @@ import { logAction } from "@/lib/log-action";
 import { changedFields } from "@/lib/activity-log";
 import { auth } from "@/auth";
 import { parseAssetDisposalReason, recordAssetEdit } from "@/lib/asset-history";
-import { getItStockLocation } from "@/lib/it-stock";
+import { isStockLocation } from "@/lib/stock-locations";
 import { parseSubtypeId, validateAssetSubtype } from "@/lib/asset-subtypes";
 import { AssetWorkflowError } from "@/lib/asset-scan";
 import { parseAssetDetails } from "@/lib/asset-categories";
@@ -344,11 +344,10 @@ export async function PATCH(request, { params }) {
           );
         }
         if (body.status === "In Stock") {
-          const itStock = await getItStockLocation(client);
-          if (String(existing.location_id) !== String(itStock.id)) {
+          if (!(await isStockLocation(client, existing.location_id))) {
             await client.query("ROLLBACK");
             return Response.json(
-              { error: "ต้องย้าย Asset เข้าคลัง IT ก่อนเปลี่ยนเป็น In Stock" },
+              { error: "ต้องย้าย Asset เข้าคลังก่อนเปลี่ยนเป็น In Stock" },
               { status: 409 },
             );
           }

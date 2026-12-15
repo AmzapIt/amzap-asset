@@ -20,9 +20,9 @@ const HANDOVER_FIELDS = [
   ["purpose", "วัตถุประสงค์การใช้งาน", 150],
   ["startDate", "วันที่เริ่มครอบครอง", 10],
   ["notes", "หมายเหตุ / ตำหนิอุปกรณ์", 350],
-  ["deliveredBy", "ผู้ส่งมอบ / ฝ่าย IT", 100],
+  ["deliveredBy", "ผู้ส่งมอบ", 100],
   ["approvedBy", "ผู้อนุมัติ", 100],
-  ["itNotes", "หมายเหตุฝ่าย IT", 350],
+  ["itNotes", "หมายเหตุผู้ส่งมอบ", 350],
 ];
 
 const normalize = (value) => String(value ?? "").toLowerCase().trim();

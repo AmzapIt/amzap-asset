@@ -39,8 +39,9 @@ function createPool({
           rowCount: 1,
         };
       }
-      if (normalized.startsWith("SELECT location.id")) {
-        return { rows: [{ id: "9", name: "IT Stock" }], rowCount: 1 };
+      if (normalized.startsWith("SELECT 1 FROM public.locations")) {
+        // คลัง: id 9 (คลัง IT) และ 12 (ห้องช่าง)
+        return ["9", "12"].includes(String(values[0])) ? { rows: [{ "?column?": 1 }], rowCount: 1 } : { rows: [], rowCount: 0 };
       }
       if (normalized.startsWith("SELECT 1 FROM public.asset_assignments")) {
         return { rows: [], rowCount: 0 };
@@ -228,4 +229,17 @@ test("Movement cannot change a legacy Asset Owner without an Assignment", async 
     (error) => error instanceof AssetMovementError && error.status === 409 && error.message.includes("เบิกใหม่"),
   );
   assert.ok(!fake.calls.some((call) => call.sql.startsWith("UPDATE public.assets")));
+});
+
+test("In Stock can transfer between stock rooms", async () => {
+  const fake = createPool({ asset: {
+    id: "10", status: "In Stock", location_id: "9",
+    owning_department_id: "2", asset_owner_id: null,
+  } });
+  const result = await moveAsset("10", movement({
+    toLocationId: "12", toDepartmentId: "2", toOwnerId: null,
+    expectedLocationId: "9", expectedOwnerId: null,
+  }), "7", fake.pool);
+  assert.equal(result.asset.location_id, "12");
+  assert.ok(fake.calls.some((call) => call.sql === "COMMIT"));
 });

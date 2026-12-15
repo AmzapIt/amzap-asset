@@ -13,7 +13,9 @@ export default function AssignmentForm({
   assetId,
   assetStatus,
   assetLocationId,
-  itStockLocationId,
+  // คลังทั้งหมด [{id,label}] และคลังเริ่มต้นของหมวด (migration 045)
+  stockLocations = [],
+  defaultStockLocationId = null,
   currentId,
   currentAssignedDate,
   users,
@@ -34,20 +36,16 @@ export default function AssignmentForm({
   const shared = target === "shared";
   const legacyReturn = !currentId && assetStatus === "In Use";
   const returning = Boolean(currentId) || legacyReturn;
-  const canAssign =
-    !returning &&
-    itStockLocationId != null &&
-    assetStatus === "In Stock" &&
-    String(assetLocationId) === String(itStockLocationId);
-  const canMarkReady =
-    !returning &&
-    itStockLocationId != null &&
-    assetStatus === "Repair" &&
-    String(assetLocationId) === String(itStockLocationId);
+  const stockIds = new Set(stockLocations.map((stock) => String(stock.id)));
+  const inStockRoom = assetLocationId != null && stockIds.has(String(assetLocationId));
+  const currentStockName = stockLocations.find((stock) => String(stock.id) === String(assetLocationId))?.label ?? "คลัง";
+  const canAssign = !returning && assetStatus === "In Stock" && inStockRoom;
+  const canMarkReady = !returning && assetStatus === "Repair" && inStockRoom;
   const action = returning ? "return" : canMarkReady ? "ready" : "assign";
-  const destinationLocations = locations.filter(
-    (location) => String(location.id) !== String(itStockLocationId),
-  );
+  // ปลายทางของการมอบหมายต้องไม่ใช่คลัง
+  const destinationLocations = locations.filter((location) => !stockIds.has(String(location.id)));
+  const [returnStockId, setReturnStockId] = useState(defaultStockLocationId ?? "");
+  const returnStockName = stockLocations.find((stock) => String(stock.id) === String(returnStockId))?.label ?? "คลัง";
   // ห้องแสดงใต้สาขาของตัวเอง: "Amzap โรงงาน 2" แล้วตามด้วย "Amzap โรงงาน 2 › ห้องประชุม"
   const locationOptions = [...destinationLocations].sort((a, b) =>
     String(a.label ?? a.name).localeCompare(String(b.label ?? b.name), "th"));
@@ -62,7 +60,7 @@ export default function AssignmentForm({
 
   if (!returning && !canAssign && !canMarkReady) {
     return <p className="my-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">
-      มอบหมายให้พนักงานได้เมื่อ Asset อยู่ในคลัง IT และมีสถานะ In Stock เท่านั้น
+      มอบหมายให้พนักงานได้เมื่อ Asset อยู่ในคลังและมีสถานะ In Stock เท่านั้น
       {assetStatus === "Repair" ? " หลังซ่อมเสร็จให้เปลี่ยนสถานะเป็น In Stock ก่อน" : ""}
     </p>;
   }
@@ -81,7 +79,7 @@ export default function AssignmentForm({
       return;
     }
     if (!window.confirm(returning
-      ? `ยืนยัน${currentShared ? "ถอด Asset ส่วนกลาง" : "รับคืน"}เข้าคลัง IT เป็น${condition === "ready" ? " In Stock" : " Repair"}?${currentShared ? "" : " Asset Owner จะถูกล้างอัตโนมัติ"}`
+      ? `ยืนยัน${currentShared ? "ถอด Asset ส่วนกลาง" : "รับคืน"}เข้า${returnStockName} เป็น${condition === "ready" ? " In Stock" : " Repair"}?${currentShared ? "" : " Asset Owner จะถูกล้างอัตโนมัติ"}`
       : canMarkReady
         ? "ยืนยันว่าเครื่องซ่อมเสร็จและพร้อมเบิก?"
         : shared
@@ -114,7 +112,7 @@ export default function AssignmentForm({
   return (
     <form onSubmit={submit} className="my-6 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5">
       <h3 className="font-semibold text-slate-800">
-        {returning ? (currentShared ? "ถอด Asset ส่วนกลางเข้าคลัง IT" : "รับคืนเข้าคลัง IT") : canMarkReady ? "ซ่อมเสร็จ · พร้อมเบิก" : "มอบ Asset จากคลัง IT"}
+        {returning ? (currentShared ? "ถอด Asset ส่วนกลางเข้าคลัง" : "รับคืนเข้าคลัง") : canMarkReady ? "ซ่อมเสร็จ · พร้อมเบิก" : `มอบ Asset จาก${currentStockName}`}
       </h3>
       {!returning && !canMarkReady && (
         <fieldset className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -131,10 +129,10 @@ export default function AssignmentForm({
       <p className="text-sm text-slate-600">
         {returning
           ? currentShared
-            ? "ถอดออกจากจุดติดตั้ง ระบบปิดการใช้งานส่วนกลางและย้ายเข้าคลัง IT โดยเก็บเหตุผลและสภาพเครื่อง"
-            : "รับคืนครั้งเดียว ระบบปิด Assignment ย้ายเข้าคลัง IT และล้าง Asset Owner โดยเก็บผู้ส่งคืน เหตุผล และสภาพเครื่อง"
+            ? "ถอดออกจากจุดติดตั้ง ระบบปิดการใช้งานส่วนกลางและย้ายเข้าคลังที่เลือก โดยเก็บเหตุผลและสภาพเครื่อง"
+            : "รับคืนครั้งเดียว ระบบปิด Assignment ย้ายเข้าคลังที่เลือก และล้าง Asset Owner โดยเก็บผู้ส่งคืน เหตุผล และสภาพเครื่อง"
           : canMarkReady
-            ? "บันทึกผลการซ่อมครั้งเดียว แล้วเปลี่ยนสถานะเป็น In Stock ในคลัง IT"
+            ? `บันทึกผลการซ่อมครั้งเดียว แล้วเปลี่ยนสถานะเป็น In Stock ใน${currentStockName}`
             : shared
               ? "สำหรับของใช้ร่วมกัน เช่น ทีวีห้องประชุม ปริ้นเตอร์ส่วนกลาง หรือกล้อง เครื่องจะไม่มีผู้ถือ และไม่ขึ้นในใบคืนหรือใบตรวจยืนยันของใคร"
               : "เลือกพนักงานและ Location ครั้งเดียว ระบบบันทึก Assignment และตั้ง Asset Owner เป็นผู้รับใหม่ รหัส Asset ไม่เปลี่ยน"}
@@ -176,6 +174,12 @@ export default function AssignmentForm({
               <EmployeePicker name="returnedByUserId" label="พนักงานที่ส่งคืนจริง" users={users} required />
             </div>
           )}
+          <label className="block text-sm font-medium">
+            คืนเข้าคลัง <span className="text-red-600">*</span>
+            <select required name="returnLocationId" value={returnStockId} onChange={(event) => setReturnStockId(event.target.value)} className={inputClass}>
+              {stockLocations.map((stock) => <option key={stock.id} value={stock.id}>{stock.label}</option>)}
+            </select>
+          </label>
           <label className="block text-sm font-medium">
             สภาพเครื่อง <span className="text-red-600">*</span>
             <select
@@ -268,7 +272,7 @@ export default function AssignmentForm({
         disabled={busy || (returning ? legacyReturn && users.length === 0 : canMarkReady ? false : (!shared && activeUsers.length === 0) || destinationLocations.length === 0)}
         className="rounded-lg bg-slate-900 px-4 py-2.5 font-medium text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? "กำลังบันทึก…" : returning ? (currentShared ? "ถอดเข้าคลัง IT" : "รับคืนเข้าคลัง IT") : canMarkReady ? "บันทึกว่าพร้อมเบิก" : shared ? "ติดตั้งเป็น Asset ส่วนกลาง" : "เบิกให้พนักงาน"}
+        {busy ? "กำลังบันทึก…" : returning ? (currentShared ? `ถอดเข้า${returnStockName}` : `รับคืนเข้า${returnStockName}`) : canMarkReady ? "บันทึกว่าพร้อมเบิก" : shared ? "ติดตั้งเป็น Asset ส่วนกลาง" : "เบิกให้พนักงาน"}
       </button>
       <p role="status" aria-live="polite" className="text-sm text-slate-700">{message}</p>
     </form>

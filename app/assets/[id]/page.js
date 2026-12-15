@@ -435,7 +435,7 @@ export default async function AssetDetailPage({ params }) {
       isPrimary: Boolean(doc.is_primary_photo),
     })));
 
-  const [activeUsers, availableLocations, availableDepartments, databaseDate, itStockSettings] = await Promise.all([
+  const [activeUsers, availableLocations, availableDepartments, databaseDate, stockRows] = await Promise.all([
     query(
       `SELECT u.id,u.employee_code,u.full_name,u.nickname,u.is_active,u.location_id,
               d.name AS department_name,l.name AS location_name
@@ -461,8 +461,19 @@ export default async function AssetDetailPage({ params }) {
       [asset.owning_department_id],
     ),
     query("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date::text AS today"),
-    query("SELECT it_stock_location_id FROM public.asset_inventory_settings WHERE singleton=true"),
+    // คลังทั้งหมด (migration 045) และคลังเริ่มต้นของหมวดของเครื่องนี้ (ไม่ได้ตั้ง = คลัง IT)
+    query(
+      `SELECT l.id::text AS id, public.location_label(l.id) AS label,
+         (l.id = COALESCE(
+           (SELECT c.default_stock_location_id FROM public.asset_types t
+              JOIN public.asset_categories c ON c.id=t.category_id WHERE t.id=$1),
+           (SELECT it_stock_location_id FROM public.asset_inventory_settings WHERE singleton))) AS is_default
+       FROM public.locations l WHERE l.is_stock AND l.is_active ORDER BY l.id`,
+      [asset.asset_type_id],
+    ),
   ]);
+  const stockLocations = stockRows.rows;
+  const defaultStockLocationId = stockLocations.find((stock) => stock.is_default)?.id ?? stockLocations[0]?.id ?? null;
 
   // Helper แปลง ID เป็นชื่อสำหรับแสดงผล โดยชื่อเล่นไม่ถูกใช้เป็นค่าบันทึก
   function personName(personId) {
@@ -598,7 +609,8 @@ export default async function AssetDetailPage({ params }) {
               assetId={String(asset.id)}
               assetStatus={asset.status}
               assetLocationId={asset.location_id}
-              itStockLocationId={itStockSettings.rows[0]?.it_stock_location_id ?? null}
+              stockLocations={stockLocations}
+              defaultStockLocationId={defaultStockLocationId}
               currentId={currentAssignment ? String(currentAssignment.id) : null}
               currentAssignedDate={currentAssignment?.assigned_date
                 ? String(currentAssignment.assigned_date).slice(0, 10)
@@ -732,7 +744,7 @@ export default async function AssetDetailPage({ params }) {
             currentOwnerId={asset.asset_owner_id}
             currentOwnerName={ownerName}
             assetStatus={asset.status}
-            itStockLocationId={itStockSettings.rows[0]?.it_stock_location_id ?? null}
+            stockLocationIds={stockLocations.map((stock) => stock.id)}
             locations={availableLocations.rows}
             departments={availableDepartments.rows}
             today={databaseDate.rows[0].today}
