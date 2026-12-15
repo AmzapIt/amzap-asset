@@ -116,8 +116,8 @@ export default async function UsersPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-          <Link href="/users/prepare" className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-center font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto">
-            เตรียมอุปกรณ์พนักงาน
+          <Link href="/issue" className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-center font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto">
+            📤 จ่ายของให้พนักงาน
           </Link>
           <Link
             href="/users/add"

@@ -218,6 +218,9 @@ export default function ReceivePage() {
           {result.photoError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{result.photoError}</p>}
           <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap">
             <Link href={`/labels?assetIds=${ids}`} className="rounded-lg bg-slate-900 px-5 py-3 text-center font-medium text-white hover:bg-blue-900">ไปติดสติ๊กเกอร์</Link>
+            {result.placement === "stock" && (
+              <Link href={`/issue?assetIds=${ids}`} className="rounded-lg bg-blue-700 px-5 py-3 text-center font-medium text-white hover:bg-blue-800">📤 ไปจ่ายของ</Link>
+            )}
             <button type="button" onClick={receiveAnother} className="rounded-lg border border-slate-300 px-5 py-3 font-medium hover:bg-slate-50">รับของรายการต่อไป</button>
             <Link href={result.assets.length === 1 ? `/assets/${result.assets[0].id}` : "/assets"} className="rounded-lg border border-slate-300 px-5 py-3 text-center font-medium hover:bg-slate-50">
               {result.assets.length === 1 ? "ดูรายละเอียด" : "ดูรายการ Asset"}

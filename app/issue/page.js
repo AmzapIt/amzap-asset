@@ -13,7 +13,7 @@ export default async function IssuePage({ searchParams }) {
   const account = (await query("SELECT role, is_active, must_change_password FROM public.app_accounts WHERE id=$1", [session.user.id])).rows[0];
   if (!account?.is_active || account.must_change_password || !["Admin", "IT Staff"].includes(account.role)) redirect("/");
 
-  const [assets, users, locations, departments, today] = await Promise.all([
+  const [assets, users, locations, departments, today, accessories] = await Promise.all([
     query(`SELECT a.id::text, a.asset_code, a.asset_name, a.brand, a.model, a.serial_number,
              t.name AS type, c.name AS category, public.location_label(a.location_id) AS stock_name
            FROM public.assets a
@@ -32,6 +32,10 @@ export default async function IssuePage({ searchParams }) {
     query("SELECT id::text, public.location_label(id) AS name FROM public.locations WHERE is_active AND NOT is_stock ORDER BY public.location_label(id)"),
     query("SELECT id::text, name FROM public.departments WHERE is_active ORDER BY name"),
     query("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Bangkok')::date::text AS today"),
+    // Accessories ที่ยังมีในคลัง (จ่ายให้พนักงานพร้อม Asset ได้)
+    query(`SELECT s.id::text, t.name AS accessory_type, s.brand, s.model, s.serial_number, s.available_quantity
+           FROM public.accessory_stock_items s JOIN public.accessory_types t ON t.id=s.accessory_type_id
+           WHERE t.is_active AND s.available_quantity>0 ORDER BY t.name, s.brand, s.model`),
   ]);
 
   // ?assetIds=1,2 เลือกของไว้ล่วงหน้า (เช่น กดจ่ายจากหน้ารายละเอียด)
@@ -46,6 +50,7 @@ export default async function IssuePage({ searchParams }) {
       locations={locations.rows}
       departments={departments.rows}
       today={today.rows[0].today}
+      accessories={accessories.rows}
       initialAssetIds={initialAssetIds}
     />
   );
