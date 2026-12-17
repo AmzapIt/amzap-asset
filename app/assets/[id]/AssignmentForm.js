@@ -22,7 +22,8 @@ export default function AssignmentForm({
   locations,
   departments = [],
   today,
-  canWrite,
+  canIssue,
+  canReturn,
   currentShared = false,
 }) {
   const router = useRouter();
@@ -42,6 +43,8 @@ export default function AssignmentForm({
   const canAssign = !returning && assetStatus === "In Stock" && inStockRoom;
   const canMarkReady = !returning && assetStatus === "Repair" && inStockRoom;
   const action = returning ? "return" : canMarkReady ? "ready" : "assign";
+  // จ่าย = สิทธิ์ asset.issue · รับคืน/พร้อมใช้ = สิทธิ์ asset.return
+  const canWrite = action === "assign" ? canIssue : canReturn;
   // ปลายทางของการมอบหมายต้องไม่ใช่คลัง
   const destinationLocations = locations.filter((location) => !stockIds.has(String(location.id)));
   const [returnStockId, setReturnStockId] = useState(defaultStockLocationId ?? "");
@@ -54,7 +57,7 @@ export default function AssignmentForm({
 
   if (!canWrite) {
     return <p className="my-5 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-      บัญชีนี้ดูข้อมูลการมอบหมายได้อย่างเดียว
+      บัญชีนี้ไม่มีสิทธิ์{action === "assign" ? "จ่าย" : "รับคืน"} Asset
     </p>;
   }
 

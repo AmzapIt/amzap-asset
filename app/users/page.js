@@ -3,11 +3,13 @@ import UserTable from "./UserTable";
 import Link from "next/link";
 import { getOffboardingSummaries } from "@/lib/offboarding";
 import { summarizeUserAssets } from "@/lib/user-asset-filter";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function UsersPage() {
+  const account = await workflowPageAccount("employee.view");
   const [result, offboardingSummaries] = await Promise.all([query(`
     WITH current_assignments AS (
       SELECT DISTINCT ON (assignment.asset_id)
@@ -116,15 +118,15 @@ export default async function UsersPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-          <Link href="/issue" className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-center font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto">
+          {account.can("asset.issue") && <Link href="/issue" className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-center font-semibold text-white shadow-sm hover:bg-blue-500 sm:w-auto">
             📤 จ่ายของให้พนักงาน
-          </Link>
-          <Link
+          </Link>}
+          {account.can("employee.create") && <Link
             href="/users/add"
             className="w-full rounded-lg bg-white px-4 py-2.5 text-center font-semibold text-blue-900 shadow-sm transition hover:bg-blue-50 sm:w-auto"
           >
             + Add Employee
-          </Link>
+          </Link>}
           </div>
         </header>
 
@@ -150,7 +152,7 @@ export default async function UsersPage() {
           ))}
         </div>
 
-        <UserTable users={users} />
+        <UserTable users={users} canEditStatus={account.can("employee.edit")} />
       </div>
     </main>
   );

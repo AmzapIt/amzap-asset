@@ -4,8 +4,6 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import EmployeePicker from "@/app/components/EmployeePicker";
 
-const roles = ["Admin", "IT Staff", "Read-only"];
-
 const emptyForm = {
   email: "",
   username: "",
@@ -25,18 +23,22 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
+// roles: ชื่อ role จากตาราง roles (เพิ่ม/แก้ได้ที่แท็บ "Role และสิทธิ์")
 export default function AccountManager({
   initialAccounts,
   employees,
   currentAccountId,
+  roles = ["Admin", "IT Staff", "Read-only"],
 }) {
+  // บัญชีใหม่เริ่มที่ Read-only (ถ้า role นี้ถูกเปลี่ยนชื่อ ใช้ role สุดท้ายในรายการ)
+  const blankForm = { ...emptyForm, role: roles.includes("Read-only") ? "Read-only" : roles.at(-1) };
   const router = useRouter();
   const accounts = initialAccounts;
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -94,7 +96,7 @@ export default function AccountManager({
 
   function startCreate() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm(blankForm);
     setError("");
     setMessage("");
   }
@@ -141,7 +143,7 @@ export default function AccountManager({
 
       setMessage(editingId ? "บันทึกบัญชีเรียบร้อยแล้ว" : "สร้างบัญชีเรียบร้อยแล้ว");
       setEditingId(null);
-      setForm(emptyForm);
+      setForm(blankForm);
       router.refresh();
     } catch (requestError) {
       setError(requestError.message);

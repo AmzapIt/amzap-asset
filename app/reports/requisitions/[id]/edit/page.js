@@ -1,5 +1,5 @@
 import BackButton from '@/app/components/BackButton';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { workflowPageAccount } from '@/lib/asset-workflow-api';
 import { getRequisition, getRequisitionOptions } from '@/lib/asset-requisitions';
 import { AssetWorkflowError } from '@/lib/asset-scan';
@@ -10,8 +10,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export default async function EditRequisitionPage({ params }) {
-  const account = await workflowPageAccount();
-  if (!account.canWrite) redirect('/reports/requisitions');
+  await workflowPageAccount('requisition.manage');
   const { id } = await params;
   let request, options;
   try {
@@ -25,7 +24,7 @@ export default async function EditRequisitionPage({ params }) {
     timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
   return (
-    <ReportsShell view="requisitions" canViewOperational title="แก้ไขใบขอเบิก / เปลี่ยนอุปกรณ์"
+    <ReportsShell view="requisitions" title="แก้ไขใบขอเบิก / เปลี่ยนอุปกรณ์"
       description="แก้ไขข้อมูลเอกสารได้ โดยระบบเก็บประวัติฉบับก่อนหน้า และไม่เปลี่ยนสถานะ Asset จริง">
       <div><BackButton fallbackHref={`/reports/requisitions/${id}`} fallbackLabel="ใบขอเบิก" /></div>
       <RequisitionForm {...options} initialUserId={request.request_payload?.userId || ''}

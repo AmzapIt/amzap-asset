@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { getCustodyReport } from "@/lib/report-center";
 import ReportTable from "../ReportTable";
@@ -25,8 +24,7 @@ const columns = [
 ];
 
 export default async function CustodyReportPage() {
-  const account = await workflowPageAccount();
-  if (!account.canWrite) redirect("/");
+  await workflowPageAccount(["asset.issue", "asset.return"]);
   let rows;
   try {
     rows = await getCustodyReport();
@@ -40,7 +38,7 @@ export default async function CustodyReportPage() {
   }));
 
   return (
-    <ReportsShell view="custody" canViewOperational title="ผู้ถือครองและประวัติเบิก–คืน"
+    <ReportsShell view="custody" title="ผู้ถือครองและประวัติเบิก–คืน"
       description="สรุปการถือครองปัจจุบันและประวัติการเบิกคืน Asset พร้อมผู้ทำรายการ เหตุผล และวันที่">
       <ReportTable rows={reportRows} columns={columns} filename="AMZAP-ประวัติเบิกคืน.csv"
         filterField="period_status" filterLabel="สถานะการถือครอง"

@@ -4,7 +4,7 @@ import CountSessions from './CountSessions';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export default async function AssetCountsPage() {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount("count.view");
   const { locations,types } = await countLookups();
-  return <CountSessions canWrite={account.canWrite} locations={locations} types={types} />;
+  return <CountSessions canWrite={account.can("count.manage")} locations={locations} types={types} />;
 }

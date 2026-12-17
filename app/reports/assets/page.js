@@ -2,6 +2,7 @@ import { query } from "@/lib/db";
 import { getReportAssets } from "@/lib/asset-report";
 import ExportPanel from "../ExportPanel";
 import ReportsShell, { ReportLoadError } from "../ReportsShell";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 // หน้า Asset Export โหลดเฉพาะ Asset และรายชื่อพนักงานที่ใช้เป็นตัวกรอง
 // ไม่อ่าน Accessory เพราะข้อมูลส่วนนั้นใช้เฉพาะหน้าใบรับมอบ
 export default async function AssetReportsPage() {
+  await workflowPageAccount("report.export");
   let assets;
   let users;
 

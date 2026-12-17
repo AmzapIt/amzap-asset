@@ -74,11 +74,9 @@ export default async function Home({ searchParams }) {
           </div>
           <div className="flex flex-wrap gap-3">
             <RefreshDashboard />
-            {account.canWrite && <>
-              <Link href="/receive" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📥 รับของเข้า</Link>
-              <Link href="/issue" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📤 จ่ายของ</Link>
-              <Link href="/return" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📦 รับคืน</Link>
-            </>}
+            {account.can("asset.receive") && <Link href="/receive" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📥 รับของเข้า</Link>}
+            {account.can("asset.issue") && <Link href="/issue" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📤 จ่ายของ</Link>}
+            {account.can("asset.return") && <Link href="/return" className="rounded-lg bg-white px-5 py-2.5 text-center text-base font-semibold text-blue-900 shadow-sm hover:bg-blue-50">📦 รับคืน</Link>}
           </div>
         </header>
 

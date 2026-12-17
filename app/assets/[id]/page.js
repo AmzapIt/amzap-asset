@@ -6,7 +6,7 @@ import AssetPhotoGallery from "./AssetPhotoGallery";
 import Link from "next/link";
 import BackButton from "@/app/components/BackButton";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { query } from "@/lib/db";
 import { formatUserDisplayName } from "@/lib/user-display";
 import { detailEntries, typeLayout } from "@/lib/asset-categories";
@@ -377,16 +377,19 @@ async function getAssetDetail(id) {
 export default async function AssetDetailPage({ params }) {
   // Next.js 16 รับ params แบบ Promise
   const { id } = await params;
-  const session = await auth();
-  const canWrite = ["Admin", "IT Staff"].includes(session?.user?.role);
+  const account = await workflowPageAccount("asset.view");
+  // canWrite = แก้ไข Asset (ลิงก์แก้ไข รูป Movement) · จ่าย/รับคืนแยกสิทธิ์
+  const canWrite = account.can("asset.edit");
+  const canIssue = account.can("asset.issue");
+  const canReturn = account.can("asset.return");
 
   // รับเฉพาะ ID ตัวเลขบวก ไม่เอาค่าอื่นไป Query
   if (!/^[1-9]\d*$/.test(id)) {
     notFound();
   }
 
-  // ปุ่มลบแสดงเฉพาะ Admin (ถ้ามีคนถืออยู่ แสดงเหตุผลที่ลบไม่ได้แทน)
-  const deleteBlockers = session?.user?.role === "Admin" ? await getAssetDeleteBlockers({ query }, id) : null;
+  // ปุ่มลบแสดงเฉพาะผู้มีสิทธิ์ลบ (ถ้ามีคนถืออยู่ แสดงเหตุผลที่ลบไม่ได้แทน)
+  const deleteBlockers = account.can("asset.delete") ? await getAssetDeleteBlockers({ query }, id) : null;
 
   let data;
 
@@ -604,7 +607,7 @@ export default async function AssetDetailPage({ params }) {
             </div>
           </div>
         </div>
-        {canWrite && (
+        {(canIssue || canReturn) && (
           <section id="asset-action" className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-6">
             <h2 className="text-xl font-semibold text-slate-900">ดำเนินการ Asset</h2>
             <p className="mt-1 text-sm text-slate-600">
@@ -626,7 +629,8 @@ export default async function AssetDetailPage({ params }) {
               departments={availableDepartments.rows}
               currentShared={currentShared}
               today={databaseDate.rows[0].today}
-              canWrite={canWrite}
+              canIssue={canIssue}
+              canReturn={canReturn}
             />
           </section>
         )}

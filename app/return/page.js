@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { query } from "@/lib/db";
 import ReturnWizard from "./ReturnWizard";
 
@@ -8,10 +7,7 @@ export const dynamic = "force-dynamic";
 
 // รับคืน: เลือกของที่คืน → สภาพและคลัง → ตรวจแล้วบันทึก
 export default async function ReturnPage({ searchParams }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const account = (await query("SELECT role, is_active, must_change_password FROM public.app_accounts WHERE id=$1", [session.user.id])).rows[0];
-  if (!account?.is_active || account.must_change_password || !["Admin", "IT Staff"].includes(account.role)) redirect("/");
+  await workflowPageAccount("asset.return");
 
   const [assets, users, stocks, today] = await Promise.all([
     // ของที่ใช้งานอยู่ = มี Assignment ที่ยังไม่คืน หรือข้อมูลเก่าสถานะ In Use ที่ไม่มี Assignment

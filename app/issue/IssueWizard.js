@@ -58,7 +58,7 @@ function Modal({ title, onClose, children }) {
   );
 }
 
-export default function IssueWizard({ assets, users: initialUsers, locations, departments, today, accessories: accessoryStock = [], initialAssetIds = [] }) {
+export default function IssueWizard({ assets, users: initialUsers, locations, departments, today, accessories: accessoryStock = [], initialAssetIds = [], canCreateEmployee = false, canReceive = false, canIssueAccessories = false }) {
   const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [step, setStep] = useState(0);
@@ -275,7 +275,7 @@ export default function IssueWizard({ assets, users: initialUsers, locations, de
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-semibold">Asset</h2>
-                <Link href="/receive" className="text-sm text-blue-700 hover:underline">ไม่มีในคลัง? รับของเข้าก่อน →</Link>
+                {canReceive && <Link href="/receive" className="text-sm text-blue-700 hover:underline">ไม่มีในคลัง? รับของเข้าก่อน →</Link>}
               </div>
               <StockPicker label="เลือกของจากคลัง (เลือกได้หลายชิ้น)" placeholder="พิมพ์รหัส เช่น nb18, ยี่ห้อ, รุ่น หรือ Serial"
                 emptyText="ไม่มีของพร้อมจ่ายในคลัง" clearOnSelect items={items}
@@ -293,7 +293,7 @@ export default function IssueWizard({ assets, users: initialUsers, locations, de
               )}
             </section>
 
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+            {canIssueAccessories && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
               <h2 className="font-semibold">Accessories <span className="text-sm font-normal text-slate-500">(ถ้ามี · จ่ายให้พนักงานเท่านั้น)</span></h2>
               <div className="grid gap-3 sm:grid-cols-[1fr_100px_auto] sm:items-end">
                 <StockPicker placeholder="พิมพ์ประเภท ยี่ห้อ หรือรุ่น เช่น เมาส์" emptyText="ไม่มี Accessories ในคลัง" items={accessoryItems} value={stockId} onChange={setStockId} />
@@ -310,7 +310,7 @@ export default function IssueWizard({ assets, users: initialUsers, locations, de
                   ))}
                 </ul>
               )}
-            </section>
+            </section>}
             <p className="text-sm font-medium">เลือกแล้ว Asset {selected.length} ชิ้น · Accessories {chosen.length} รายการ</p>
           </div>
         )}
@@ -337,7 +337,7 @@ export default function IssueWizard({ assets, users: initialUsers, locations, de
                     <div className="min-w-0 flex-1">
                       <EmployeePicker label="พนักงาน *" users={users} value={userId} onChange={chooseEmployee} required />
                     </div>
-                    <button type="button" onClick={() => { setMessage(""); setModal(true); }} disabled={locked} className={buttonClass}>+ เพิ่มพนักงานใหม่</button>
+                    {canCreateEmployee && <button type="button" onClick={() => { setMessage(""); setModal(true); }} disabled={locked} className={buttonClass}>+ เพิ่มพนักงานใหม่</button>}
                   </div>
                   {employee && <p className="mt-1 text-sm text-slate-500">{[employee.employee_code, employee.position, employee.department_name, employee.location_name].filter(Boolean).join(" · ")}</p>}
                 </div>

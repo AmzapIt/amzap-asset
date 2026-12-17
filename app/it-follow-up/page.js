@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { workflowPageAccount } from '@/lib/asset-workflow-api';
 import { getItFollowUp, REPAIR_FOLLOW_UP_DAYS } from '@/lib/it-follow-up';
 
@@ -38,8 +37,7 @@ function Empty({ children = 'ไม่มีรายการค้าง' }) {
 }
 
 export default async function ItFollowUpPage() {
-  const account = await workflowPageAccount();
-  if (!account.canWrite) redirect('/');
+  await workflowPageAccount('asset.edit');
   const data = await getItFollowUp();
   const total = data.offboarding.length + data.waiting_repair.length +
     data.long_repairs.length + data.unprocessed_returns.length;

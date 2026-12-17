@@ -34,75 +34,75 @@ import {
 import { logoutAction } from "@/app/actions/auth";
 
 // เมนูแบ่งกลุ่มตามงาน · แต่ละหน้าเข้าได้ทางเดียว
-// Hiding links improves navigation, but it is not a security boundary.
-// Every page and mutation verifies the current role on the server.
-function menuGroups(role) {
-  const operational = ["Admin", "IT Staff"].includes(role);
-  const only = (allowed, items) => (allowed ? items : []);
-  // แยกกลุ่มตามงาน แสดงทุกเมนู · งานหลัก (รับ–จ่าย–คืน) อยู่บนสุด
-  return [
-    {
-      title: "งานหลัก",
-      items: [
-        { href: "/", label: "Dashboard", icon: LayoutDashboard },
-        ...only(operational, [
-          { href: "/receive", label: "รับของเข้า", icon: PackagePlus, also: ["/assets/add"] },
-          { href: "/issue", label: "จ่ายของ", icon: PackageMinus },
-          { href: "/return", label: "รับคืน", icon: PackageCheck },
-        ]),
-      ],
-    },
-    {
-      title: "ทรัพย์สิน",
-      items: [
-        { href: "/assets", label: "รายการ Asset", icon: Package },
-        { href: "/stock", label: "คลัง", icon: Warehouse },
-        // Consumables เป็นแท็บในหน้า Accessories (/consumables พาไปแท็บนั้น)
-        { href: "/accessories", label: "Accessories / Consumables", icon: Boxes, also: ["/consumables"] },
-        { href: "/licenses", label: "License", icon: KeyRound },
-      ],
-    },
-    {
-      title: "พนักงาน",
-      items: [
-        { href: "/users", label: "รายชื่อพนักงาน", icon: Users },
-        ...only(operational, [{ href: "/reports/offboarding", label: "ลาออก / คืนของค้าง", icon: UserMinus }]),
-      ],
-    },
-    {
-      title: "เอกสาร",
-      items: [
-        { href: "/reports/handover", label: "ใบรับมอบ", icon: Handshake },
-        ...only(operational, [{ href: "/reports/return-forms", label: "ใบคืนทรัพย์สิน", icon: Undo2 }]),
-        { href: "/reports/verifications", label: "ใบตรวจยืนยัน", icon: BadgeCheck },
-        { href: "/reports/requisitions", label: "ใบขอเบิก (เก่า)", icon: FileText },
-      ],
-    },
-    {
-      title: "ตรวจสอบ",
-      items: [
-        ...only(operational, [{ href: "/labels", label: "ติดสติ๊กเกอร์", icon: Printer }]),
-        { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck },
-        ...only(operational, [{ href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList }]),
-      ],
-    },
-    {
-      title: "รายงาน",
-      items: [
-        { href: "/reports/assets", label: "Export Asset", icon: Download },
-        ...only(operational, [{ href: "/reports/custody", label: "ประวัติเบิก–คืน", icon: History }]),
-      ],
-    },
-    {
-      title: "ระบบ",
-      items: [
-        { href: "/settings", label: "ตั้งค่าระบบ", icon: Settings, also: ["/master", "/accounts"] },
-      ],
-    },
-  ];
+// perm: สิทธิ์ที่ต้องมี (array = มีข้อใดข้อหนึ่งก็พอ) · ไม่มี perm = ทุกคนที่ล็อกอิน
+// การซ่อนเมนูช่วยให้ใช้งานง่าย ไม่ใช่ตัวกันสิทธิ์ · ทุกหน้าและ API ตรวจสิทธิ์ซ้ำฝั่ง Server
+const MENU = [
+  {
+    title: "งานหลัก",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/receive", label: "รับของเข้า", icon: PackagePlus, also: ["/assets/add"], perm: "asset.receive" },
+      { href: "/issue", label: "จ่ายของ", icon: PackageMinus, perm: "asset.issue" },
+      { href: "/return", label: "รับคืน", icon: PackageCheck, perm: "asset.return" },
+    ],
+  },
+  {
+    title: "ทรัพย์สิน",
+    items: [
+      { href: "/assets", label: "รายการ Asset", icon: Package, perm: "asset.view" },
+      { href: "/stock", label: "คลัง", icon: Warehouse, perm: "asset.view" },
+      // Consumables เป็นแท็บในหน้า Accessories (/consumables พาไปแท็บนั้น)
+      { href: "/accessories", label: "Accessories / Consumables", icon: Boxes, also: ["/consumables"], perm: "accessory.view" },
+      { href: "/licenses", label: "License", icon: KeyRound, perm: "license.view" },
+    ],
+  },
+  {
+    title: "พนักงาน",
+    items: [
+      { href: "/users", label: "รายชื่อพนักงาน", icon: Users, perm: "employee.view" },
+      { href: "/reports/offboarding", label: "ลาออก / คืนของค้าง", icon: UserMinus, perm: ["offboarding.manage", "offboarding.process"] },
+    ],
+  },
+  {
+    title: "เอกสาร",
+    items: [
+      { href: "/reports/handover", label: "ใบรับมอบ", icon: Handshake, perm: "report.export" },
+      { href: "/reports/return-forms", label: "ใบคืนทรัพย์สิน", icon: Undo2, perm: "offboarding.process" },
+      { href: "/reports/verifications", label: "ใบตรวจยืนยัน", icon: BadgeCheck, perm: "verification.view" },
+      { href: "/reports/requisitions", label: "ใบขอเบิก (เก่า)", icon: FileText, perm: ["report.export", "requisition.manage"] },
+    ],
+  },
+  {
+    title: "ตรวจสอบ",
+    items: [
+      { href: "/labels", label: "ติดสติ๊กเกอร์", icon: Printer, perm: "label.print" },
+      { href: "/asset-counts", label: "ตรวจนับ Asset", icon: ClipboardCheck, perm: "count.view" },
+      { href: "/it-follow-up", label: "งาน IT ต้องติดตาม", icon: ClipboardList, perm: "asset.edit" },
+    ],
+  },
+  {
+    title: "รายงาน",
+    items: [
+      { href: "/reports/assets", label: "Export Asset", icon: Download, perm: "report.export" },
+      { href: "/reports/custody", label: "ประวัติเบิก–คืน", icon: History, perm: ["asset.issue", "asset.return"] },
+    ],
+  },
+  {
+    title: "ระบบ",
+    items: [
+      { href: "/settings", label: "ตั้งค่าระบบ", icon: Settings, also: ["/master", "/accounts"] },
+    ],
+  },
+];
+
+function menuGroups(permissions) {
+  const granted = new Set(permissions);
+  const allowed = (item) => !item.perm || [item.perm].flat().some((key) => granted.has(key));
+  return MENU.map((group) => ({ ...group, items: group.items.filter(allowed) }));
 }
 
-export default function Sidebar({ user }) {
+/** @param {{ user: any, permissions?: string[] }} props */
+export default function Sidebar({ user, permissions = [] }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const pathname = usePathname();
@@ -128,7 +128,7 @@ export default function Sidebar({ user }) {
   // ถ้ายังไม่ได้ Login เช่นหน้า /login ไม่ต้องแสดง Sidebar
   if (!user) return null;
 
-  const groups = menuGroups(user.role);
+  const groups = menuGroups(permissions);
 
   function isActive(item) {
     const prefixes = [item.href, ...(item.also ?? [])];

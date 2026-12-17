@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export default async function VerificationReportsPage({ searchParams }) {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount('verification.view');
   const params = await searchParams;
   let rounds;
   let data = null;
@@ -37,7 +37,7 @@ export default async function VerificationReportsPage({ searchParams }) {
   return (
     <ReportsShell view="verifications" title="ตรวจยืนยันทรัพย์สินประจำรอบ"
       description="ตรวจพนักงานทุกคน พิมพ์ใบให้เซ็น และติดตามใบที่รับคืน โดยไม่เปลี่ยน Assignment หรือยอดคลัง">
-      <VerificationManager rounds={rounds} data={data} canWrite={account.canWrite}
+      <VerificationManager rounds={rounds} data={data} canWrite={account.can('verification.manage')}
         currentYear={currentYear} today={today} />
     </ReportsShell>
   );

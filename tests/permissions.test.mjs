@@ -132,3 +132,46 @@ test("ทุก API method มีการตรวจสิทธิ์ด้�
   assert.deepEqual(badKeys, [], "ชื่อสิทธิ์ไม่ถูกต้อง");
   assert.deepEqual(missing, [], "API ที่ยังไม่ตรวจสิทธิ์");
 });
+
+function sourceFiles(dir, match) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === "api" ? [] : sourceFiles(full, match);
+    return match(entry.name) ? [full] : [];
+  });
+}
+
+// หน้าที่ไม่ต้องตรวจสิทธิ์: หน้าล็อกอิน และเปลี่ยนรหัสผ่านตัวเอง (ตรวจล็อกอินเองในหน้า)
+const PUBLIC_PAGES = new Set(["login", "account/password"]);
+
+test("ทุกหน้าเว็บตรวจสิทธิ์ฝั่ง Server (ยกเว้นหน้าที่ redirect อย่างเดียว)", () => {
+  const missing = [];
+  for (const file of sourceFiles("app", (name) => name === "page.js")) {
+    const page = path.relative("app", path.dirname(file)).replace(/\\/g, "/");
+    const source = fs.readFileSync(file, "utf8");
+    if (PUBLIC_PAGES.has(page)) continue;
+    assert.ok(!/^["']use client["']/m.test(source), `${page}/page.js เป็น Client Component ตรวจสิทธิ์ฝั่ง Server ไม่ได้`);
+    const redirectOnly = /redirect\(/.test(source) && !/return\s*\(?\s*</.test(source);
+    if (!redirectOnly && !/workflowPageAccount\(/.test(source)) missing.push(page || "/");
+  }
+  assert.deepEqual(missing, [], "หน้าที่ยังไม่ตรวจสิทธิ์");
+});
+
+test("ชื่อสิทธิ์ที่ใช้ในหน้าเว็บและเมนูสะกดถูกทุกจุด", () => {
+  const bad = [];
+  const pattern = /(?:\.can\(|workflowPageAccount\(|perm: )(\[[^\]]*\]|["'][^"']+["'])/g;
+  for (const file of sourceFiles("app", (name) => /\.(js|tsx)$/.test(name))) {
+    const source = fs.readFileSync(file, "utf8");
+    for (const match of source.matchAll(pattern)) {
+      for (const key of match[1].match(/["'][^"']+["']/g) ?? []) {
+        if (!isPermission(key.slice(1, -1))) bad.push(`${file}: ${key}`);
+      }
+    }
+  }
+  // แท็บ Settings เก็บสิทธิ์เป็นช่องที่ 3
+  const settings = fs.readFileSync("app/settings/SettingsNav.js", "utf8");
+  for (const match of settings.matchAll(/\["\w+", "[^"]+", "([^"]+)"\]/g)) {
+    if (!isPermission(match[1])) bad.push(`SettingsNav: ${match[1]}`);
+  }
+  assert.deepEqual(bad, []);
+});

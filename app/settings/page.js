@@ -12,6 +12,8 @@ import { getMachineSpecsEnabled } from "@/lib/machine-specs-settings";
 import { parseLogFilters } from "@/lib/activity-log";
 import ActivityLogSection from "./ActivityLogSection";
 import AccountsSection from "./AccountsSection";
+import RoleManager from "./RoleManager";
+import { listRoles } from "@/lib/roles";
 import MasterDataManager from "./MasterDataManager";
 import { MASTER_KINDS } from "@/lib/master-config";
 import { masterCounts } from "@/lib/master-usage";
@@ -22,16 +24,18 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({ searchParams }) {
   const account = await workflowPageAccount();
-  const admin = account.role === "Admin";
+  const can = (key) => account.can(key);
+  const manageSettings = can("settings.manage");
   const params = (await searchParams) || {};
   const requested = params.tab;
-  const allowed = new Set(settingsTabsFor(admin).map(([key]) => key));
+  const allowed = new Set(settingsTabsFor(can).map(([key]) => key));
   const tab = typeof requested === "string" && allowed.has(requested) ? requested : "overview";
-  const photoSettings = admin ? readServerSettings() : null;
-  const itSignerName = admin && tab === "documents" ? await getItSignerName().catch(() => "") : "";
-  const machineSpecsEnabled = admin && tab === "machine" ? await getMachineSpecsEnabled().catch(() => false) : false;
+  const photoSettings = manageSettings ? readServerSettings() : null;
+  const itSignerName = manageSettings && tab === "documents" ? await getItSignerName().catch(() => "") : "";
+  const machineSpecsEnabled = manageSettings && tab === "machine" ? await getMachineSpecsEnabled().catch(() => false) : false;
   const masterKind = MASTER_KINDS.some(([kind]) => kind === params.kind) ? params.kind : MASTER_KINDS[0][0];
   const counts = tab === "master" ? await masterCounts({ query }) : {};
+  const roles = tab === "roles" ? await listRoles({ query }) : [];
   let databaseOnline = false;
   let inUseCount = null;
   try {
@@ -53,7 +57,7 @@ export default async function SettingsPage({ searchParams }) {
           <p className="mt-2 text-blue-100">ตรวจสถานะระบบและจัดการค่าที่ใช้ในการทำงาน</p>
         </header>
 
-        <SettingsNav view={tab} admin={admin} />
+        <SettingsNav view={tab} tabs={settingsTabsFor(can).map(([key, label]) => [key, label])} />
 
         {tab === "overview" && <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
@@ -65,18 +69,20 @@ export default async function SettingsPage({ searchParams }) {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:col-span-2 xl:col-span-4"><h2 className="font-semibold text-amber-900">สำรองข้อมูลล่าสุด</h2><p className="mt-1 text-sm text-amber-800">ระบบยังไม่ได้รับข้อมูลจากงานสำรองฐานข้อมูล จึงไม่สามารถยืนยันวันที่สำรองล่าสุดได้</p></div>
         </section>}
 
-        {tab === "photos" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">การจัดเก็บรูป Asset</h2><p className="mt-1 mb-5 text-sm text-slate-600">เลือกรูปแบบการเก็บรูปและตรวจการเชื่อมต่อของเซิร์ฟเวอร์นี้</p><PhotoStorageSettings initialSettings={photoSettings} editable={isLocalSettingsServer()} driveCredentialsConfigured={Boolean(process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_CLIENT_SECRET && process.env.GOOGLE_DRIVE_REFRESH_TOKEN)} /></section>}
+        {tab === "photos" && manageSettings && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">การจัดเก็บรูป Asset</h2><p className="mt-1 mb-5 text-sm text-slate-600">เลือกรูปแบบการเก็บรูปและตรวจการเชื่อมต่อของเซิร์ฟเวอร์นี้</p><PhotoStorageSettings initialSettings={photoSettings} editable={isLocalSettingsServer()} driveCredentialsConfigured={Boolean(process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_CLIENT_SECRET && process.env.GOOGLE_DRIVE_REFRESH_TOKEN)} /></section>}
 
 
-        {tab === "documents" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">รูปแบบเอกสาร</h2><p className="mt-2 text-sm text-slate-600">เอกสารปัจจุบันใช้ชื่อบริษัท AMZAP Group และโลโก้จากไฟล์ resources/reports/logo.png ส่วนชื่อผู้เซ็นฝั่ง IT ตั้งค่าได้ด้านล่าง</p><DocumentSettings initialName={itSignerName} /><div className="mt-5 grid gap-3 sm:grid-cols-2">{[["ชื่อบริษัท", "AMZAP Group"], ["โลโก้", "โลโก้ AMZAP ที่มากับระบบ"]].map(([name, value]) => <div key={name} className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">{name}</p><p className="mt-2 font-semibold">{value}</p></div>)}</div><p className="mt-5 text-sm text-amber-800">ส่วนนี้แสดงค่าที่ใช้อยู่จริง ชื่อบริษัทและโลโก้ยังไม่เปิดให้แก้จากหน้าเว็บ เพื่อไม่ให้เอกสารจาก local server และ Vercel ใช้คนละแบบโดยไม่ตั้งใจ</p><Link href="/reports/handover" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-blue-200 px-4 font-medium text-blue-700 hover:bg-blue-50">ไปหน้าเอกสาร</Link></section>}
+        {tab === "documents" && manageSettings && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">รูปแบบเอกสาร</h2><p className="mt-2 text-sm text-slate-600">เอกสารปัจจุบันใช้ชื่อบริษัท AMZAP Group และโลโก้จากไฟล์ resources/reports/logo.png ส่วนชื่อผู้เซ็นฝั่ง IT ตั้งค่าได้ด้านล่าง</p><DocumentSettings initialName={itSignerName} /><div className="mt-5 grid gap-3 sm:grid-cols-2">{[["ชื่อบริษัท", "AMZAP Group"], ["โลโก้", "โลโก้ AMZAP ที่มากับระบบ"]].map(([name, value]) => <div key={name} className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">{name}</p><p className="mt-2 font-semibold">{value}</p></div>)}</div><p className="mt-5 text-sm text-amber-800">ส่วนนี้แสดงค่าที่ใช้อยู่จริง ชื่อบริษัทและโลโก้ยังไม่เปิดให้แก้จากหน้าเว็บ เพื่อไม่ให้เอกสารจาก local server และ Vercel ใช้คนละแบบโดยไม่ตั้งใจ</p><Link href="/reports/handover" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-blue-200 px-4 font-medium text-blue-700 hover:bg-blue-50">ไปหน้าเอกสาร</Link></section>}
 
-        {tab === "machine" && admin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">สคริปต์ตรวจเครื่อง</h2><p className="mt-1 text-sm text-slate-600">อ่านสเปกจากเครื่องจริง แล้ววางลงหน้าแก้ไข Asset ได้ในครั้งเดียว</p><MachineSpecsSettings initialEnabled={machineSpecsEnabled} /></section>}
+        {tab === "machine" && manageSettings && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><h2 className="text-xl font-bold">สคริปต์ตรวจเครื่อง</h2><p className="mt-1 text-sm text-slate-600">อ่านสเปกจากเครื่องจริง แล้ววางลงหน้าแก้ไข Asset ได้ในครั้งเดียว</p><MachineSpecsSettings initialEnabled={machineSpecsEnabled} /></section>}
 
-        {tab === "log" && admin && <ActivityLogSection filters={parseLogFilters(params)} />}
+        {tab === "log" && can("log.view") && <ActivityLogSection filters={parseLogFilters(params)} />}
 
-        {tab === "master" && <MasterDataManager kind={masterKind} counts={counts} canEdit={account.canWrite} canEditSubtypes={admin} />}
+        {tab === "master" && <MasterDataManager kind={masterKind} counts={counts} canEdit={can("master.manage")} canEditSubtypes={manageSettings} />}
 
-        {tab === "accounts" && admin && <AccountsSection currentAccountId={account.id} />}
+        {tab === "accounts" && can("account.manage") && <AccountsSection currentAccountId={account.id} />}
+
+        {tab === "roles" && can("account.manage") && <RoleManager initialRoles={roles} />}
       </div>
     </main>
   );

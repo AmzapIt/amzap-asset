@@ -36,7 +36,8 @@ function OffboardingBadge({ user }) {
   >{label}</Link>;
 }
 
-export default function UserTable({ users }) {
+// canEditStatus: เปลี่ยน Active / Inactive ได้ (สิทธิ์ employee.edit)
+export default function UserTable({ users, canEditStatus = false }) {
   const router = useRouter();
   // ==================================================
   // State
@@ -438,7 +439,7 @@ export default function UserTable({ users }) {
                     <select
                       aria-label={`สถานะของ ${user.full_name}`}
                       value={isActive ? "true" : "false"}
-                      disabled={updatingId === user.id}
+                      disabled={!canEditStatus || updatingId === user.id}
                       onChange={(event) =>
                         handleStatusChange(user.id, event.target.value)
                       }
@@ -653,7 +654,7 @@ export default function UserTable({ users }) {
                           }
 
                           disabled={
-                            updatingId === user.id
+                            !canEditStatus || updatingId === user.id
                           }
 
                           onChange={(e) =>
@@ -668,7 +669,7 @@ export default function UserTable({ users }) {
                               ? "border-green-200 bg-green-50 text-green-700"
                               : "border-red-200 bg-red-50 text-red-700"
                           } ${
-                            updatingId === user.id
+                            !canEditStatus || updatingId === user.id
                               ? "cursor-not-allowed opacity-50"
                               : "cursor-pointer"
                           }`}

@@ -6,6 +6,7 @@ import {
 import ExportPanel from "../ExportPanel";
 import { getItSignerName } from "@/lib/document-settings";
 import ReportsShell, { ReportLoadError } from "../ReportsShell";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 // หน้าใบรับมอบต้องอ่าน Asset, พนักงาน และ Accessory ที่ยังไม่คืนพร้อมกัน
 // เพื่อแสดงของที่พนักงานถืออยู่จริงก่อนส่งคำขอสร้าง PDF ไปยัง Server
 export default async function HandoverReportsPage({ searchParams }) {
+  await workflowPageAccount("report.export");
   let accessories;
   let assets;
   let users;

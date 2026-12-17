@@ -1,7 +1,7 @@
 import Link from "next/link";
 import BackButton from "@/app/components/BackButton";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { query } from "@/lib/db";
 import AccessorySection from "./AccessorySection";
 import DeleteUserButton from "./DeleteUserButton";
@@ -26,9 +26,9 @@ function formatDate(value) {
 
 export default async function UserDetailPage({ params }) {
   const { id } = await params;
-  const session = await auth();
-  const canWrite = ["Admin", "IT Staff"].includes(session?.user?.role);
-  const canManageUsers = session?.user?.role === "Admin";
+  const account = await workflowPageAccount("employee.view");
+  const canEdit = account.can("employee.edit");
+  const canDelete = account.can("employee.delete");
 
   // รับเฉพาะเลข ID
   if (!/^[1-9]\d*$/.test(id)) {
@@ -201,24 +201,24 @@ export default async function UserDetailPage({ params }) {
             >
               {isActive ? "Active" : "Inactive"}
             </span>
-            {canWrite && isActive && (
+            {account.can("requisition.manage") && isActive && (
               <Link href={`/reports/requisitions?userId=${id}`}
                 className="rounded-lg bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800">
                 สร้างใบขอเบิก / เปลี่ยนอุปกรณ์
               </Link>
             )}
-            {canManageUsers && (
+            {(canEdit || canDelete) && (
               <div className="flex flex-wrap gap-2">
-                <Link
+                {canEdit && <Link
                   href={`/users/${id}/edit`}
                   className="rounded-lg border border-slate-200 px-4 py-2 font-medium text-slate-700 hover:bg-white"
                 >
                   Edit Employee
-                </Link>
-                <DeleteUserButton
+                </Link>}
+                {canDelete && <DeleteUserButton
                   userId={id}
                   userName={user.full_name}
-                />
+                />}
               </div>
             )}
           </div>
@@ -301,8 +301,8 @@ export default async function UserDetailPage({ params }) {
           userId={id}
           userName={user.full_name}
           isActive={isActive}
-          canManageUsers={canManageUsers}
-          canWrite={canWrite}
+          canManageUsers={account.can("offboarding.manage")}
+          canWrite={account.can("offboarding.process")}
           overview={offboarding}
         />
 
@@ -478,7 +478,7 @@ export default async function UserDetailPage({ params }) {
           )}
         </section>
 
-        <AccessorySection userId={id} canWrite={canWrite} offboardingActive={Boolean(offboarding && !offboarding.closed_at)} />
+        <AccessorySection userId={id} canWrite={account.can("accessory.manage")} offboardingActive={Boolean(offboarding && !offboarding.closed_at)} />
       </div>
     </main>
   );

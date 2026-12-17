@@ -10,7 +10,9 @@ const brandModel = (brand, model) => (brand && model && model.toLocaleLowerCase(
 // คลัง: ของที่อยู่ในแต่ละคลัง (In Stock = พร้อมจ่าย · Repair = รอซ่อม)
 // เพิ่ม/ปิดคลังได้ที่ ตั้งค่าระบบ › Master Data › สถานที่ (ช่อง "เป็นคลัง")
 export default async function StockPage({ searchParams }) {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount("asset.view");
+  const canReceive = account.can("asset.receive");
+  const canIssue = account.can("asset.issue");
   const [stocks, assets] = await Promise.all([
     query("SELECT id::text, public.location_label(id) AS name FROM public.locations WHERE is_stock AND is_active ORDER BY id"),
     query(`SELECT a.id::text, a.asset_code, a.asset_name, a.brand, a.model, a.serial_number, a.status,
@@ -44,10 +46,10 @@ export default async function StockPage({ searchParams }) {
             <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">คลัง</h1>
             <p className="mt-2 text-slate-500">ของที่อยู่ในคลัง · พร้อมจ่าย {count(null, "In Stock")} ชิ้น · รอซ่อม {count(null, "Repair")} ชิ้น</p>
           </div>
-          {account.canWrite && (
+          {(canReceive || canIssue) && (
             <div className="flex flex-wrap gap-2">
-              <Link href="/receive" className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-50">📥 รับของเข้า</Link>
-              <Link href="/issue" className="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white hover:bg-blue-900">📤 จ่ายของ</Link>
+              {canReceive && <Link href="/receive" className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-50">📥 รับของเข้า</Link>}
+              {canIssue && <Link href="/issue" className="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white hover:bg-blue-900">📤 จ่ายของ</Link>}
             </div>
           )}
         </header>
@@ -73,7 +75,7 @@ export default async function StockPage({ searchParams }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-slate-500">
-                  <tr><th className="px-4 py-2 font-medium">รหัส</th><th className="px-4 py-2 font-medium">ยี่ห้อ / รุ่น</th><th className="px-4 py-2 font-medium">Serial</th>{!current && <th className="px-4 py-2 font-medium">คลัง</th>}<th className="px-4 py-2 font-medium">สถานะ</th>{account.canWrite && <th className="px-4 py-2" />}</tr>
+                  <tr><th className="px-4 py-2 font-medium">รหัส</th><th className="px-4 py-2 font-medium">ยี่ห้อ / รุ่น</th><th className="px-4 py-2 font-medium">Serial</th>{!current && <th className="px-4 py-2 font-medium">คลัง</th>}<th className="px-4 py-2 font-medium">สถานะ</th>{canIssue && <th className="px-4 py-2" />}</tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((asset) => (
@@ -83,7 +85,7 @@ export default async function StockPage({ searchParams }) {
                       <td className="px-4 py-2 text-slate-600">{asset.serial_number || "-"}</td>
                       {!current && <td className="px-4 py-2">{stockName.get(asset.stock_id)}</td>}
                       <td className="px-4 py-2">{asset.status === "Repair" ? <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-800">รอซ่อม</span> : <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">พร้อมจ่าย</span>}</td>
-                      {account.canWrite && <td className="px-4 py-2 text-right">{asset.status === "In Stock" && <Link href={`/issue?assetIds=${asset.id}`} className="text-blue-700 hover:underline">จ่าย</Link>}</td>}
+                      {canIssue && <td className="px-4 py-2 text-right">{asset.status === "In Stock" && <Link href={`/issue?assetIds=${asset.id}`} className="text-blue-700 hover:underline">จ่าย</Link>}</td>}
                     </tr>
                   ))}
                 </tbody>

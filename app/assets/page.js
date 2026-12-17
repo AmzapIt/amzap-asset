@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAssetCategoryNames, getReportAssets } from "@/lib/asset-report";
 import AssetTable from "./AssetTable";
 import { bangkokToday, parseAssetLinkFilters } from "@/lib/dashboard-summary";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 
 // ==================================================
 // 1. ให้หน้านี้ทำงานบน Node.js
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 // ทำหน้าที่อ่านข้อมูลจาก PostgreSQL
 // ==================================================
 export default async function AssetsPage({ searchParams }) {
+  const account = await workflowPageAccount("asset.view");
   // ตัวกรองจากลิงก์ใน Dashboard เช่น ?status=In+Stock
   const linkFilters = parseAssetLinkFilters(await searchParams);
   let assets = [];
@@ -61,18 +63,18 @@ export default async function AssetsPage({ searchParams }) {
           </div>
 
           <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-2">
-            <Link
+            {account.can("report.export") && <Link
               href="/reports"
               className="rounded-lg border border-white/30 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-white/10"
             >
               Export / ใบรับมอบ
-            </Link>
-            <Link
+            </Link>}
+            {account.can("asset.receive") && <Link
               href="/receive"
               className="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-blue-900 shadow-sm transition hover:bg-blue-50"
             >
               📥 รับของเข้า
-            </Link>
+            </Link>}
           </div>
         </header>
 

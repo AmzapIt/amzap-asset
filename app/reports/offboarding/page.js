@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { getOffboardingPendingReport } from "@/lib/report-center";
 import ReportTable from "../ReportTable";
@@ -31,8 +30,7 @@ function formatDate(value) {
 }
 
 export default async function OffboardingReportPage() {
-  const account = await workflowPageAccount();
-  if (!account.canWrite) redirect("/");
+  await workflowPageAccount(["offboarding.manage", "offboarding.process"]);
   let rows;
   try {
     rows = await getOffboardingPendingReport();
@@ -49,7 +47,7 @@ export default async function OffboardingReportPage() {
   }));
 
   return (
-    <ReportsShell view="offboarding" canViewOperational title="รายการลาออกที่ยังคืนของไม่ครบ"
+    <ReportsShell view="offboarding" title="รายการลาออกที่ยังคืนของไม่ครบ"
       description="แสดงรายการอุปกรณ์ที่ยังค้างคืนในเคสลาออกที่เปิดอยู่ พร้อมจำนวน ผู้เริ่มรายการ และทางลัดไปตรวจต่อ">
       <ReportTable rows={reportRows} columns={columns} filename="AMZAP-รายการลาออกค้างคืน.csv"
         filterField="item_type" filterLabel="ชนิดรายการ"

@@ -1,7 +1,5 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { query } from "@/lib/db";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { getAccessoryInventory } from "@/lib/accessory-read";
 import { getConsumableInventory } from "@/lib/consumable-inventory";
 import ConsumableManager from "@/app/consumables/ConsumableManager";
@@ -11,17 +9,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function AccessoriesPage({ searchParams }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const account = (await query(
-    "SELECT role,is_active,must_change_password FROM public.app_accounts WHERE id=$1",
-    [session.user.id],
-  )).rows[0];
-  if (!account?.is_active) redirect("/login");
-  if (account.must_change_password) redirect("/account/password");
+  const account = await workflowPageAccount("accessory.view");
 
   const section = (await searchParams)?.tab === "consumables" ? "consumables" : "accessories";
-  const canWrite = ["Admin", "IT Staff"].includes(account.role);
+  const canWrite = account.can("accessory.manage");
   let inventory;
   try {
     inventory = section === "consumables"

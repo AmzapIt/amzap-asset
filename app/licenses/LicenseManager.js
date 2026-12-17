@@ -54,7 +54,9 @@ function SeatBar({ used, total }) {
   </div>;
 }
 
-export default function LicenseManager({ initialInventory, canWrite }) {
+// canWrite: เพิ่ม/ผูก/คืนสิทธิ์ · canSeePrivate: เห็น Product Key ราคา หมายเหตุ
+// ปุ่มแก้ไขต้องมีทั้งสองสิทธิ์ เพราะฟอร์มแก้ไขมีช่องราคาและหมายเหตุ (ไม่เห็นค่าเดิม = บันทึกทับเป็นค่าว่าง)
+export default function LicenseManager({ initialInventory, canWrite, canSeePrivate = false }) {
   const router = useRouter();
   const [data, setData] = useState(initialInventory);
   const [search, setSearch] = useState('');
@@ -177,7 +179,7 @@ export default function LicenseManager({ initialInventory, canWrite }) {
     {inactiveHolders > 0 && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       ⚠ มีสิทธิ์ที่ยังอยู่กับพนักงาน Inactive {inactiveHolders} สิทธิ์ ควรคืนสิทธิ์และนำออกจากบัญชีผู้ให้บริการ
     </p>}
-    {!data.keyConfigured && canWrite && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+    {!data.keyConfigured && canWrite && canSeePrivate && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
       การเก็บ Product Key ต้องตั้งค่า LICENSE_ENCRYPTION_KEY ก่อน ข้อมูลจำนวนสิทธิ์ยังใช้งานได้ตามปกติ
     </p>}
     {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-green-800">{message}</p>}
@@ -229,18 +231,18 @@ export default function LicenseManager({ initialInventory, canWrite }) {
           </ul>
 
           <details className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-            <summary className="cursor-pointer select-none py-1 font-medium text-slate-700">รายละเอียด{canWrite ? 'และหมายเหตุ' : ''}</summary>
+            <summary className="cursor-pointer select-none py-1 font-medium text-slate-700">รายละเอียด{canSeePrivate ? 'และหมายเหตุ' : ''}</summary>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 pb-1">
               <dt className="text-slate-500">วันที่ซื้อ</dt><dd>{showDate(license.purchase_date)}</dd>
               <dt className="text-slate-500">วันหมดอายุ</dt><dd>{showDate(license.expiration_date)}</dd>
-              {canWrite && <><dt className="text-slate-500">ราคาซื้อรวม</dt><dd>{money(license.purchase_cost)}</dd>
+              {canSeePrivate && <><dt className="text-slate-500">ราคาซื้อรวม</dt><dd>{money(license.purchase_cost)}</dd>
                 <dt className="text-slate-500">Product Key</dt><dd>{license.product_key_hint ? `ลงท้าย ${license.product_key_hint}` : 'ไม่ได้บันทึก'}</dd>
                 <dt className="text-slate-500">หมายเหตุ</dt><dd className="whitespace-pre-wrap break-words">{license.notes || '–'}</dd></>}
             </dl>
           </details>
 
-          {canWrite && <div className="mt-4 flex flex-wrap gap-2">
-            <button className={buttonClass} onClick={() => start('edit', license)}>แก้ไข</button>
+          {canSeePrivate && <div className="mt-4 flex flex-wrap gap-2">
+            {canWrite && <button className={buttonClass} onClick={() => start('edit', license)}>แก้ไข</button>}
             {license.product_key_hint && <button className={buttonClass} onClick={() => revealKey(license.id)}>{visibleKey?.id === license.id ? 'ซ่อน Key' : 'แสดง Key'}</button>}
           </div>}
           {visibleKey?.id === license.id && <p className="mt-3 break-all rounded-lg bg-amber-50 p-3 font-mono text-sm" role="status">{visibleKey.value}</p>}

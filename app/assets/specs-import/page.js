@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 
 // นำเข้าไฟล์ .json จากสคริปต์ตรวจเครื่อง (รันจาก USB) ทีละหลายเครื่อง จับคู่ Asset ด้วย Serial
 export default async function SpecsImportPage() {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount("asset.view");
   const enabled = await getMachineSpecsEnabled().catch(() => false);
-  const blocked = !account.canWrite
-    ? "บัญชีนี้ดูข้อมูลได้อย่างเดียว นำเข้าได้เฉพาะ Admin และ IT Staff"
+  const blocked = !account.can("asset.edit")
+    ? "บัญชีนี้ไม่มีสิทธิ์แก้ไข Asset จึงนำเข้าสเปกเครื่องไม่ได้"
     : !enabled
       ? "ฟีเจอร์สคริปต์ตรวจเครื่องปิดอยู่ ให้ Admin เปิดที่ Settings → สคริปต์ตรวจเครื่อง"
       : "";

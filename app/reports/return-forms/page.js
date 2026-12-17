@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { query } from "@/lib/db";
 import { getCurrentAccessories, getReportAssets } from "@/lib/asset-report";
 import { workflowPageAccount } from "@/lib/asset-workflow-api";
@@ -27,8 +26,7 @@ const columns = [
 // พิมพ์ใบคืนแบบกรอกมือ: แสดงพนักงานที่ยังถือของอยู่ทุกสถานะ (ค่าเริ่มต้นกรองเฉพาะ Active)
 // ลาออก · กำลังคืนของ = มีเคสลาออกที่ยังเปิดอยู่ · Inactive อื่น ๆ = ปิดสถานะโดยไม่มีเคสเปิด
 export default async function ReturnFormsPage() {
-  const account = await workflowPageAccount();
-  if (!account.canWrite) redirect("/");
+  await workflowPageAccount("offboarding.process");
   let assets;
   let accessories;
   let users;
@@ -73,7 +71,7 @@ export default async function ReturnFormsPage() {
     .filter((row) => row.asset_count > 0 || row.accessory_count > 0);
 
   return (
-    <ReportsShell view="return-forms" canViewOperational title="ใบคืนทรัพย์สิน"
+    <ReportsShell view="return-forms" title="ใบคืนทรัพย์สิน"
       description="พิมพ์ใบคืนในวันสุดท้ายของพนักงาน หรือตามของที่ยังค้างหลังลาออก ตรวจนับของจริงแล้วกรอกผลและลงนามด้วยมือ จากนั้นคีย์รับคืนในระบบตามใบ">
       <ReportTable rows={rows} columns={columns} filename="AMZAP-พนักงานที่ถือทรัพย์สิน.csv"
         filterField="status" filterLabel="สถานะพนักงาน" filterOptions={statusOptions} initialFilter="active"

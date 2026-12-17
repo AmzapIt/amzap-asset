@@ -12,7 +12,8 @@ export const dynamic = 'force-dynamic';
 const single = (value) => typeof value === 'string' ? value : '';
 
 export default async function RequisitionsPage({ searchParams }) {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount(['report.export', 'requisition.manage']);
+  const canManage = account.can('requisition.manage');
   const params = await searchParams;
   const search = single(params.q).slice(0, 200);
   const kind = ['additional', 'replacement'].includes(params.kind) ? params.kind : '';
@@ -21,8 +22,8 @@ export default async function RequisitionsPage({ searchParams }) {
   try {
     [history, options, itSignerName] = await Promise.all([
       listRequisitions({ search, kind, page }),
-      account.canWrite ? getRequisitionOptions() : options,
-      account.canWrite ? getItSignerName() : '',
+      canManage ? getRequisitionOptions() : options,
+      canManage ? getItSignerName() : '',
     ]);
   } catch (error) {
     console.error('Requisition report load failed', error);
@@ -32,9 +33,9 @@ export default async function RequisitionsPage({ searchParams }) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const pageHref = (next) => `/reports/requisitions?${new URLSearchParams({ q: search, kind, page: String(next) })}#history`;
   return (
-    <ReportsShell view="requisitions" canViewOperational={account.canWrite} title="ใบขอเบิก / เปลี่ยนอุปกรณ์"
+    <ReportsShell view="requisitions" title="ใบขอเบิก / เปลี่ยนอุปกรณ์"
       description="บันทึกคำขอ พิมพ์ให้เซ็น และค้นหาใบเดิม — ไม่เปลี่ยนเจ้าของ ไม่ตัดคลัง และไม่รับคืนอัตโนมัติ">
-      {account.canWrite && <RequisitionForm {...options} initialUserId={initialUserId} today={today} defaultItStaffName={itSignerName} />}
+      {canManage && <RequisitionForm {...options} initialUserId={initialUserId} today={today} defaultItStaffName={itSignerName} />}
       <section id="history" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-xl font-bold">ประวัติใบขอเบิก</h2>
         <form action="/reports/requisitions#history" className="my-4 flex flex-wrap items-end gap-3">

@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'AMZAP - ใบขอเบิก / เปลี่ยนอุปกรณ์' };
 
 export default async function RequisitionDocumentPage({ params }) {
-  const account = await workflowPageAccount();
+  const account = await workflowPageAccount(['report.export', 'requisition.manage']);
+  const canManage = account.can('requisition.manage');
   const { id } = await params;
   let request, stock;
   try {
@@ -38,7 +39,7 @@ export default async function RequisitionDocumentPage({ params }) {
             <h1 className="text-xl font-bold" data-back-label={`ใบขอเบิก ${number}`}>ใบขอเบิก / เปลี่ยนทดแทนและคืนอุปกรณ์ {number}</h1>
             <p className="mt-2 text-sm text-slate-600">เอกสาร PDF ตามแบบ AMZAP พร้อมช่องเซ็นผู้ขอ / เจ้าหน้าที่ IT / ผู้อนุมัติ</p>
           </div>
-          {account.canWrite && <Link href={`/reports/requisitions/${request.id}/edit`}
+          {canManage && <Link href={`/reports/requisitions/${request.id}/edit`}
             className="inline-flex rounded-lg border border-slate-300 px-5 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
             แก้ไขเอกสาร
           </Link>}
@@ -50,7 +51,7 @@ export default async function RequisitionDocumentPage({ params }) {
           </p>
         </section>
         {accessoryLines.length > 0 && <AccessoryIssuePanel requisitionId={request.id} lines={accessoryLines}
-          issues={request.issues} stock={stock} canWrite={account.canWrite} today={today} />}
+          issues={request.issues} stock={stock} canWrite={canManage} today={today} />}
         <iframe src={pdfUrl} title={`ตัวอย่างเอกสาร ${number}`}
           className="hidden h-[1100px] w-full rounded-xl border border-slate-200 bg-white md:block" />
         {request.revisions.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

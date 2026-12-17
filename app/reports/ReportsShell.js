@@ -7,24 +7,24 @@ export const REPORT_GROUPS = {
   documents: {
     eyebrow: "เอกสาร",
     tabs: [
-      { href: "/reports/requisitions", view: "requisitions", label: "ใบขอเบิก" },
-      { href: "/reports/handover", view: "handover", label: "ใบรับมอบ" },
-      { href: "/reports/return-forms", view: "return-forms", label: "ใบคืนทรัพย์สิน", operational: true },
-      { href: "/reports/verifications", view: "verifications", label: "ใบตรวจยืนยัน" },
+      { href: "/reports/requisitions", view: "requisitions", label: "ใบขอเบิก", perm: ["report.export", "requisition.manage"] },
+      { href: "/reports/handover", view: "handover", label: "ใบรับมอบ", perm: "report.export" },
+      { href: "/reports/return-forms", view: "return-forms", label: "ใบคืนทรัพย์สิน", perm: "offboarding.process" },
+      { href: "/reports/verifications", view: "verifications", label: "ใบตรวจยืนยัน", perm: "verification.view" },
     ],
   },
   reports: {
     eyebrow: "รายงาน",
     tabs: [
-      { href: "/reports/assets", view: "assets", label: "Export Asset" },
-      { href: "/reports/custody", view: "custody", label: "ผู้ถือครองและประวัติเบิก–คืน", operational: true },
+      { href: "/reports/assets", view: "assets", label: "Export Asset", perm: "report.export" },
+      { href: "/reports/custody", view: "custody", label: "ผู้ถือครองและประวัติเบิก–คืน", perm: ["asset.issue", "asset.return"] },
     ],
   },
   employees: {
     eyebrow: "พนักงาน",
     tabs: [
-      { href: "/users", view: "users", label: "รายชื่อพนักงาน" },
-      { href: "/reports/offboarding", view: "offboarding", label: "ลาออก / คืนของค้าง", operational: true },
+      { href: "/users", view: "users", label: "รายชื่อพนักงาน", perm: "employee.view" },
+      { href: "/reports/offboarding", view: "offboarding", label: "ลาออก / คืนของค้าง", perm: ["offboarding.manage", "offboarding.process"] },
     ],
   },
 };
@@ -34,11 +34,11 @@ export function reportGroupOf(view) {
 }
 
 // Layout กลางของหน้าเอกสาร/รายงาน ขณะที่แต่ละ route โหลดเฉพาะข้อมูลที่ใช้
-// หน้าที่ไม่ส่ง canViewOperational มา จะตรวจสิทธิ์จากบัญชีปัจจุบันเอง (Admin/IT Staff เห็นแท็บงาน IT)
-export default async function ReportsShell({ children, description, title, view, canViewOperational }) {
+// แสดงเฉพาะแท็บที่บัญชีปัจจุบันมีสิทธิ์ (perm เหมือนเมนู Sidebar · array = มีข้อใดข้อหนึ่งก็พอ)
+export default async function ReportsShell({ children, description, title, view }) {
   const group = reportGroupOf(view);
-  const operational = canViewOperational ?? (await workflowPageAccount()).canWrite;
-  const tabs = group.tabs.filter((tab) => operational || !tab.operational);
+  const account = await workflowPageAccount();
+  const tabs = group.tabs.filter((tab) => [tab.perm].flat().some((key) => account.can(key)));
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6 sm:py-8 xl:px-8">
       <div className="mx-auto w-full max-w-[1600px] space-y-6">

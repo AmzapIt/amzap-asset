@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { query } from "@/lib/db";
 import IssueWizard from "./IssueWizard";
 
@@ -8,10 +7,7 @@ export const dynamic = "force-dynamic";
 
 // จ่ายของ: เลือกของจากคลัง → ให้ใคร → ตรวจแล้วบันทึก (ไม่มีใบขอเบิก ไม่มีขั้นอนุมัติ)
 export default async function IssuePage({ searchParams }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const account = (await query("SELECT role, is_active, must_change_password FROM public.app_accounts WHERE id=$1", [session.user.id])).rows[0];
-  if (!account?.is_active || account.must_change_password || !["Admin", "IT Staff"].includes(account.role)) redirect("/");
+  const account = await workflowPageAccount("asset.issue");
 
   const [assets, users, locations, departments, today, accessories] = await Promise.all([
     query(`SELECT a.id::text, a.asset_code, a.asset_name, a.brand, a.model, a.serial_number,
@@ -45,12 +41,15 @@ export default async function IssuePage({ searchParams }) {
 
   return (
     <IssueWizard
+      canCreateEmployee={account.can("employee.create")}
+      canReceive={account.can("asset.receive")}
+      canIssueAccessories={account.can("accessory.manage")}
       assets={assets.rows}
       users={users.rows}
       locations={locations.rows}
       departments={departments.rows}
       today={today.rows[0].today}
-      accessories={accessories.rows}
+      accessories={account.can("accessory.manage") ? accessories.rows : []}
       initialAssetIds={initialAssetIds}
     />
   );

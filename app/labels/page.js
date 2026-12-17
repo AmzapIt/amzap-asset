@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { workflowPageAccount } from "@/lib/asset-workflow-api";
 import { query } from "@/lib/db";
 import { getReportAssets } from "@/lib/asset-report";
 import LabelChecklist from "./LabelChecklist";
@@ -11,18 +10,7 @@ export const metadata = { title: "AMZAP - ติดสติ๊กเกอร�
 // รายการเครื่องที่ต้องพิมพ์ป้ายด้วยเครื่องพิมพ์ label แล้วติด · ระบบไม่ได้พิมพ์สติ๊กเกอร์เองแล้ว
 // ผู้ถือ/สถานที่ใช้ข้อมูลชุดเดียวกับหน้ารายการ Asset (getReportAssets)
 export default async function LabelsPage({ searchParams }) {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-
-  const account = (await query(
-    `SELECT role, is_active, must_change_password
-       FROM public.app_accounts WHERE id=$1 LIMIT 1`,
-    [session.user.id],
-  )).rows[0];
-  if (!account?.is_active || account.must_change_password ||
-      !["Admin", "IT Staff"].includes(account.role)) {
-    redirect("/");
-  }
+  await workflowPageAccount("label.print");
 
   const [assets, prints] = await Promise.all([
     getReportAssets(),

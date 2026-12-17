@@ -1,10 +1,10 @@
 import { query } from "@/lib/db";
 import AccountManager from "./AccountManager";
 
-// แท็บ "บัญชีผู้ใช้" ใน Settings (Admin เท่านั้น · หน้า Settings ตรวจ role จาก DB ก่อนเรียก)
+// แท็บ "บัญชีผู้ใช้" ใน Settings (ต้องมีสิทธิ์ account.manage · หน้า Settings ตรวจก่อนเรียก)
 // ไม่ select password_hash ไปหน้าเว็บ
 export default async function AccountsSection({ currentAccountId }) {
-  const [accountResult, employeeResult] = await Promise.all([
+  const [accountResult, employeeResult, roleResult] = await Promise.all([
     query(`
       SELECT
         a.id::text AS id,
@@ -39,6 +39,7 @@ export default async function AccountsSection({ currentAccountId }) {
       LEFT JOIN public.locations l ON l.id = u.location_id
       ORDER BY u.is_active DESC, u.full_name ASC
     `),
+    query("SELECT name FROM public.roles ORDER BY (name = 'Admin') DESC, is_system DESC, created_at, id"),
   ]);
 
   return (
@@ -46,6 +47,7 @@ export default async function AccountsSection({ currentAccountId }) {
       initialAccounts={accountResult.rows}
       employees={employeeResult.rows}
       currentAccountId={currentAccountId}
+      roles={roleResult.rows.map((row) => row.name)}
     />
   );
 }
