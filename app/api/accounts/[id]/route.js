@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import {
   AccountError,
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 // Password changes use separate endpoints so password data cannot be mixed
 // accidentally into ordinary profile updates.
 export async function PATCH(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "account.manage");
   if (denied) return denied;
 
   try {

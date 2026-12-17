@@ -17,7 +17,7 @@ const CONTENT_TYPES = new Map([
 
 export async function GET(_request, { params }) {
   try {
-    await workflowAccount();
+    await workflowAccount("asset.view");
     const { id, fileName } = await params;
     let storagePath;
     try {

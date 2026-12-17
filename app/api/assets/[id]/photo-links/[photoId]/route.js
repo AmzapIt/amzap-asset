@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { getDbPool } from "@/lib/db";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const validId = (value) => typeof value === "string" && /^[1-9]\d{0,18}$/.test(value);
 
 export async function DELETE(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.edit");
   if (denied) return denied;
 
   const { id, photoId } = await params;
@@ -61,7 +61,7 @@ export async function DELETE(request, { params }) {
 
 // ตั้งรูปนี้เป็นรูปหลัก (รูปหลักเดิมกลายเป็นรูปรอง)
 export async function PATCH(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.edit");
   if (denied) return denied;
 
   const { id, photoId } = await params;

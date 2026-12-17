@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { inventorySchema } from "@/lib/inventory-schema";
 
@@ -17,6 +17,9 @@ function validId(id) {
 // โหลดข้อมูลพนักงาน 1 คน
 // =========================================================
 export async function GET(request, { params }) {
+  const denied = await requirePermission(request, "employee.view");
+  if (denied) return denied;
+
   try {
     const { id } = await params;
 
@@ -99,7 +102,7 @@ export async function GET(request, { params }) {
 // เฉพาะ Admin
 // =========================================================
 export async function PATCH(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "employee.edit");
 
   if (denied) {
     return denied;
@@ -399,7 +402,7 @@ export async function PATCH(request, { params }) {
 // ลบพนักงานถาวรได้เฉพาะเมื่อไม่มีข้อมูลอื่นอ้างอิง
 // =========================================================
 export async function DELETE(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "employee.delete");
 
   if (denied) {
     return denied;

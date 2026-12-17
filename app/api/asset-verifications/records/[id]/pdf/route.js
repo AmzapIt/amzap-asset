@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(_request, { params }) {
   try {
-    await workflowAccount();
+    await workflowAccount("verification.view");
     const record = await getVerificationRecord((await params).id);
     const buffer = await assetVerificationPdf(record, await getItSignerName());
     return new Response(new Uint8Array(buffer), { headers: {

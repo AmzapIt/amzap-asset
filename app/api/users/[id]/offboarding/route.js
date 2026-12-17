@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import {
   closeOffboarding,
@@ -18,7 +18,7 @@ function respond(error) {
 }
 
 export async function POST(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "offboarding.manage");
   if (denied) return denied;
   try {
     const { id } = await params;
@@ -32,7 +32,7 @@ export async function POST(request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "offboarding.manage");
   if (denied) return denied;
   try {
     const { id } = await params;

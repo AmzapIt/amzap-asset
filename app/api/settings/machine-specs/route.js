@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { getMachineSpecsEnabled, saveMachineSpecsEnabled } from "@/lib/machine-specs-settings";
 
@@ -19,7 +19,7 @@ export async function GET() {
 
 // PUT /api/settings/machine-specs { enabled } — Admin เท่านั้น
 export async function PUT(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "settings.manage");
   if (denied) return denied;
   try {
     const raw = await request.text();

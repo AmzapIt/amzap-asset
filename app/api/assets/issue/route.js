@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { query } from "@/lib/db";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 // POST /api/assets/issue — จ่ายของหลายชิ้นในครั้งเดียว (หน้า /issue)
 // ให้พนักงาน: สูงสุด 7 ชิ้น (ใบรับมอบ 1 ใบ) · ส่วนกลาง: สูงสุด 50 ชิ้น
 export async function POST(request) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.issue");
   if (denied) return denied;
 
   let body;

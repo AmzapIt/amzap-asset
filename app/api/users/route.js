@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 
 export const runtime = "nodejs";
@@ -9,7 +9,10 @@ export const runtime = "nodejs";
 //
 // ใช้ดึงรายชื่อพนักงานทั้งหมด
 // =========================================================
-export async function GET() {
+export async function GET(request) {
+  const denied = await requirePermission(request, "employee.view");
+  if (denied) return denied;
+
   try {
     const result = await query(`
       SELECT
@@ -61,7 +64,7 @@ export async function GET() {
 // เฉพาะ Admin
 // =========================================================
 export async function POST(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "employee.create");
 
   if (denied) {
     return denied;

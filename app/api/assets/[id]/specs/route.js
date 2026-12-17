@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 // GET /api/assets/[id]/specs — สเปกย่อสำหรับกล่องลอยในหน้ารายการ (ไม่มีบัญชี Office)
 export async function GET(request, { params }) {
-  return assetWorkflowApi(false, async () => {
+  return assetWorkflowApi("asset.view", async () => {
     const id = workflowId((await params).id);
     const row = (await query(
       `SELECT hostname, operating_system, cpu, ram_gb, storage_gb, bios_firmware,

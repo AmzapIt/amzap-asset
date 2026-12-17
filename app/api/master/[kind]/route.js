@@ -2,7 +2,7 @@ import { query } from "@/lib/db";
 import { masterConfig } from "@/lib/master-config";
 import { withMasterUsage } from "@/lib/master-usage";
 import { saveMaster } from "@/lib/master-data";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 export const runtime = "nodejs";
 export async function GET(request, { params }) {
@@ -34,7 +34,7 @@ export async function GET(request, { params }) {
 }
 export async function POST(request, { params }) {
   // Admin / IT Staff สามารถเพิ่มหรือแก้ Master Data
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "master.manage");
   if (denied) return denied;
   const { kind } = await params;
   if (!Object.hasOwn(masterConfig, kind))

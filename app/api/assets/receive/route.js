@@ -1,5 +1,5 @@
 import { getDbPool } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { AssetWorkflowError } from "@/lib/asset-scan";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 // POST /api/assets/receive — รับของเข้า 1 ถึง 100 ชิ้นในครั้งเดียว (หน้า /receive)
 export async function POST(request) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.receive");
   if (denied) return denied;
 
   let input;

@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { clearActivityLog, LOG_CATEGORIES, listActivityForExport, parseLogFilters } from "@/lib/activity-log";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 
 // GET /api/activity-log?cat=&from=&to=&q= → ดาวน์โหลด Log เป็น Excel ตามตัวกรอง (Admin เท่านั้น)
 export async function GET(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "log.view");
   if (denied) return denied;
   try {
     const filters = parseLogFilters(Object.fromEntries(new URL(request.url).searchParams));
@@ -56,7 +56,7 @@ export async function GET(request) {
 // DELETE /api/activity-log { before?: "YYYY-MM-DD" } → เคลียร์ Log (Admin เท่านั้น)
 // ลบเฉพาะตาราง activity_events ไม่กระทบข้อมูลจริง
 export async function DELETE(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "log.view");
   if (denied) return denied;
   try {
     const raw = await request.text();

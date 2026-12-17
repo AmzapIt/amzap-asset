@@ -8,7 +8,7 @@ const ACTIONS = { receive: 'รับเข้า Consumables', issue: 'เบ�
 export async function POST(request, { params }) {
   const { id } = await params;
   let body;
-  return inventoryApi(true, async account => ({ result: await moveConsumable(id, body = await request.json(), account.id) }),
+  return inventoryApi("accessory.manage", async account => ({ result: await moveConsumable(id, body = await request.json(), account.id) }),
     () => ({ category: 'consumable', action: ACTIONS[body?.action] || 'ปรับยอด Consumables', consumableId: id,
       employeeId: body?.action === 'issue' ? body.user_id : null,
       detail: body?.action === 'adjust' ? `ยอดที่นับได้ ${body.new_quantity}` : `${body?.quantity ?? ''} หน่วย` }));

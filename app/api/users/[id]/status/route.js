@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 
 export const runtime = "nodejs";
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 // =========================================================
 export async function PATCH(request, { params }) {
   // ตรวจสิทธิ์ก่อน
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "employee.edit");
 
   if (denied) {
     return denied;

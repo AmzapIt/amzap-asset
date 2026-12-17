@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request, { params }) {
   try {
-    const account = await workflowAccount();
+    const account = await workflowAccount("report.export");
     const { id } = await params;
     const requisition = await getRequisition(id);
     const buffer = await requisitionPdf(requisition);

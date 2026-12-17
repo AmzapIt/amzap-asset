@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { getDbPool } from "@/lib/db";
 import { issueNumberedDocument } from "@/lib/document-numbers";
 import { logActivity } from "@/lib/activity-log";
+import { requirePermission } from "@/lib/access";
 import { formatUserDisplayName } from "@/lib/user-display";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -16,6 +17,8 @@ export const dynamic="force-dynamic";
  * Endpoint นี้สร้างเอกสารแบบอ่านอย่างเดียว ยังต้องเชื่อมระบบสิทธิ์ในงานข้อ 11
  */
 export async function POST(request) {
+  const denied=await requirePermission(request,"report.export");
+  if (denied) return denied;
   // Only database IDs and bounded form text are accepted, never client-supplied
   // asset records, file paths, remote URLs, HTML or handwritten signatures.
   let body;

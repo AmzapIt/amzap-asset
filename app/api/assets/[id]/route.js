@@ -1,6 +1,7 @@
 import { validateAssetLookups } from "@/lib/master-data";
 import { getDbPool, query } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
+import { loadAccountPermissions } from "@/lib/permissions";
 import { logAction } from "@/lib/log-action";
 import { changedFields } from "@/lib/activity-log";
 import { auth } from "@/auth";
@@ -24,7 +25,17 @@ export const runtime = "nodejs";
 // คืนข้อมูล Asset พร้อม Asset Type และ Asset Owner
 // โดยยังแสดง Owner เดิมได้แม้พนักงานถูกเปลี่ยนเป็น Inactive
 // ==================================================
+async function canDeleteAsset() {
+  const session = await auth();
+  if (!session?.user?.id) return false;
+  const account = await loadAccountPermissions({ query }, session.user.id);
+  return Boolean(account?.can("asset.delete"));
+}
+
 export async function GET(request, { params }) {
+  const denied = await requirePermission(request, "asset.view");
+  if (denied) return denied;
+
   try {
     // Next.js 16 รับ params เป็น Promise
     const { id } = await params;
@@ -150,7 +161,7 @@ export async function GET(request, { params }) {
       success: true,
       asset,
       // เฉพาะ Admin: null = ไม่มีสิทธิ์ลบ, [] = ลบได้, อื่น ๆ = เหตุผลที่ลบไม่ได้
-      delete_blockers: (await auth())?.user?.role === "Admin" ? await getAssetDeleteBlockers({ query }, id) : null,
+      delete_blockers: (await canDeleteAsset()) ? await getAssetDeleteBlockers({ query }, id) : null,
       additional: {
         technical: technicalResult.rows[0] || null,
         security: securityResult.rows[0] || null,
@@ -196,7 +207,7 @@ export async function PATCH(request, { params }) {
   // Permission
   // Admin / IT Staff เท่านั้นที่แก้ Asset ได้
   // ==================================================
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.edit");
 
   if (denied) {
     return denied;
@@ -319,6 +330,14 @@ export async function PATCH(request, { params }) {
           { error: "เมื่อลงบันทึกส่งซ่อม ต้องเปลี่ยน Asset Status เป็น Repair ด้วย" },
           { status: 409 },
         );
+      }
+      // ตัดจำหน่าย หรือยกเลิกตัดจำหน่าย ต้องมีสิทธิ์ asset.dispose เพิ่มจาก asset.edit
+      if ((body.status === "Disposed") !== (existing.status === "Disposed")) {
+        const deniedDispose = await requirePermission(request, "asset.dispose");
+        if (deniedDispose) {
+          await client.query("ROLLBACK");
+          return deniedDispose;
+        }
       }
       let eventReason;
       try {
@@ -479,7 +498,7 @@ export async function PATCH(request, { params }) {
 // ลบได้ทุกเครื่องที่ไม่มีคนถืออยู่ ก่อนลบเก็บสำเนาไว้ใน deleted_assets
 // ==================================================
 export async function DELETE(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "asset.delete");
   if (denied) return denied;
 
   const { id } = await params;

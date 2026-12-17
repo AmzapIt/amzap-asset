@@ -172,7 +172,7 @@ async function saveIdentity(client, item, accountId, overwrite) {
 
 // POST /api/assets/machine-specs { files, manual?, overwriteBrandModel? } → ตรวจไฟล์และจับคู่ (ยังไม่บันทึก)
 export async function POST(request) {
-  return assetWorkflowApi(true, async () => {
+  return assetWorkflowApi("asset.edit", async () => {
     const { items } = await buildPlan(request);
     return { items: items.map(publicItem) };
   });
@@ -181,7 +181,7 @@ export async function POST(request) {
 // PUT /api/assets/machine-specs { files, manual?, overwriteBrandModel? } → บันทึกเฉพาะไฟล์ที่พร้อม
 // ช่อง Technical ที่ไม่มีในไฟล์คงค่าเดิมไว้ · แต่ละเครื่องบันทึกแยก transaction
 export async function PUT(request) {
-  return assetWorkflowApi(true, async (account) => {
+  return assetWorkflowApi("asset.edit", async (account) => {
     const { items, overwrite } = await buildPlan(request);
     const results = [];
     for (const item of items) {

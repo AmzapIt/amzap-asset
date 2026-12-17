@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import {
   AccountError,
@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 // Creates a login account. Employee records remain in public."user";
 // this endpoint only writes authentication data to public.app_accounts.
 export async function POST(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "account.manage");
   if (denied) return denied;
 
   try {

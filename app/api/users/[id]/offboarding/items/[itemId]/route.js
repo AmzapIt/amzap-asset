@@ -1,12 +1,12 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { dismissLegacyOffboardingItem, OffboardingError } from "@/lib/offboarding";
 
 export const runtime = "nodejs";
 
 export async function PATCH(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "offboarding.process");
   if (denied) return denied;
   try {
     const { id, itemId } = await params;

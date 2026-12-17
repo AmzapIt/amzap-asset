@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 
 export async function GET(request, { params }) {
   try {
-    await workflowAccount();
+    await workflowAccount("asset.view");
     const parameters = await params;
     const assetId = workflowId(parameters.id);
     const photoId = workflowId(parameters.photoId);

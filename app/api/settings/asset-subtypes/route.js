@@ -9,12 +9,11 @@ const db = { query };
 
 // GET /api/settings/asset-subtypes — ผู้ที่ล็อกอินแล้ว ใช้ในฟอร์ม Asset และหน้า Settings
 export async function GET() {
-  return assetWorkflowApi(false, async () => ({ subtypes: await listAssetSubtypes(db) }));
+  return assetWorkflowApi(null, async () => ({ subtypes: await listAssetSubtypes(db) }));
 }
 
 async function save(request, action) {
-  return assetWorkflowApi(true, async (account) => {
-    if (account.role !== "Admin") throw new AssetWorkflowError("เฉพาะ Admin เท่านั้น", 403);
+  return assetWorkflowApi("settings.manage", async () => {
     const raw = await request.text();
     if (raw.length > 1000) throw new AssetWorkflowError("ข้อมูลยาวเกินไป");
     const id = await saveAssetSubtype(db, parseSubtypeInput(JSON.parse(raw)));
@@ -26,7 +25,7 @@ async function save(request, action) {
   });
 }
 
-// POST เพิ่ม / PUT แก้ไข (Admin เท่านั้น)
+// POST เพิ่ม / PUT แก้ไข (สิทธิ์ settings.manage)
 export async function POST(request) {
   return save(request, "เพิ่มประเภทย่อย Asset");
 }

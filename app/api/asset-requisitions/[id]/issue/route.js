@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 // POST /api/asset-requisitions/[id]/issue — จ่าย Accessory 1 รายการตามใบขอเบิก (Admin / IT Staff)
 export async function POST(request, { params }) {
   const { id } = await params;
-  return accessoryApi(request, true, async (actor) => ({
+  return accessoryApi(request, "requisition.manage", async (actor) => ({
     result: await issueRequisitionAccessory(id, await request.json(), actor),
   }), async ({ result }) => ({
     category: "accessory", action: "จ่าย Accessory ตามใบขอเบิก", ...await requisitionRef(id),

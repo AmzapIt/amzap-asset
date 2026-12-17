@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { DocumentSettingsError, saveItSignerName } from "@/lib/document-settings";
 
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 // PUT /api/settings/documents { itSignerName } — Admin เท่านั้น
 export async function PUT(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "settings.manage");
   if (denied) return denied;
   try {
     const raw = await request.text();

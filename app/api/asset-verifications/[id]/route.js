@@ -4,13 +4,13 @@ import { deleteVerificationRound, getVerificationRound, issueVerification } from
 export const runtime = 'nodejs';
 
 export async function GET(_request, { params }) {
-  return assetWorkflowApi(false, async () => ({ data: await getVerificationRound((await params).id) }));
+  return assetWorkflowApi("verification.view", async () => ({ data: await getVerificationRound((await params).id) }));
 }
 
 export async function POST(request, { params }) {
   const { id } = await params;
   let userId;
-  return assetWorkflowApi(true, async (account) => {
+  return assetWorkflowApi("verification.manage", async (account) => {
     ({ userId } = await request.json());
     return { record: await issueVerification(id, userId, account.id) };
   }, ({ record }) => ({ category: 'document', action: 'ออกใบตรวจยืนยันทรัพย์สิน', ref: record?.document_no,
@@ -19,7 +19,7 @@ export async function POST(request, { params }) {
 
 export async function DELETE(request, { params }) {
   const { id } = await params;
-  return assetWorkflowApi(true, async () => ({
+  return assetWorkflowApi("verification.manage", async () => ({
     result: await deleteVerificationRound(id, await request.json()),
   }), () => ({ category: 'document', action: 'ลบรอบตรวจยืนยันทรัพย์สิน', ref: `รอบ #${id}` }));
 }

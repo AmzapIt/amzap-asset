@@ -2,7 +2,7 @@ import { access, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { workflowAccount } from "@/lib/asset-workflow-api";
 import { AssetWorkflowError } from "@/lib/asset-scan";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { checkGoogleDriveConnection } from "@/lib/google-drive";
 import {
@@ -15,8 +15,7 @@ import {
 export const runtime = "nodejs";
 
 async function requireSettingsReader() {
-  const account = await workflowAccount();
-  if (account.role !== "Admin") throw new AssetWorkflowError("Admin only", 403);
+  await workflowAccount("settings.manage");
 }
 
 export async function GET() {
@@ -40,7 +39,7 @@ export async function GET() {
 }
 
 export async function PUT(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "settings.manage");
   if (denied) return denied;
   if (!isLocalSettingsServer()) {
     return Response.json({ error: "Vercel settings must be changed in Vercel environment variables" }, { status: 403 });
@@ -64,7 +63,7 @@ export async function PUT(request) {
 }
 
 export async function POST(request) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "settings.manage");
   if (denied) return denied;
   try {
     const { storage, localPhotoDir } = await request.json();

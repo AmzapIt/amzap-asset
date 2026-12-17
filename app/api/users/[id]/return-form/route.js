@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { getCurrentAccessories, getRecipient, getReportAssets } from "@/lib/asset-report";
 import { returnFormPdf } from "@/lib/export-files";
 import { returnFormFilename } from "@/lib/export-filename";
@@ -18,7 +18,7 @@ const validId = (v) => typeof v === "string" && /^[1-9]\d{0,18}$/.test(v) && Big
 // ใบคืนทรัพย์สินแบบกรอกมือ จากของที่พนักงานถืออยู่ตอนนี้ (อ่านอย่างเดียว)
 // พิมพ์ได้ทั้งพนักงาน Active และ Inactive เพื่อตามของที่ยังค้างหลังลาออกหรือปิดสถานะ
 export async function GET(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "offboarding.process");
   if (denied) return denied;
   try {
     const { id } = await params;

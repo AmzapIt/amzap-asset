@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { getDbPool, query } from "@/lib/db";
@@ -54,7 +54,7 @@ function hasValidImageSignature(buffer, mimeType) {
 }
 
 export async function POST(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.edit");
   if (denied) return denied;
 
   const session = await auth();

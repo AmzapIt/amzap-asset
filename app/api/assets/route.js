@@ -1,6 +1,6 @@
 import { validateAssetLookups } from "@/lib/master-data";
 import { getDbPool, query } from "@/lib/db";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { getItStockLocation } from "@/lib/it-stock";
@@ -54,7 +54,10 @@ function validDate(value) {
 // GET /api/assets
 // ใช้ตรวจสอบ Database และจำนวน Asset
 // ==================================================
-export async function GET() {
+export async function GET(request) {
+  const denied = await requirePermission(request, "asset.view");
+  if (denied) return denied;
+
   try {
     // ส่ง SQL ไป PostgreSQL
     const result = await query(`
@@ -93,7 +96,7 @@ export async function POST(request) {
   // Permission
   // Admin / IT Staff เท่านั้นที่สร้าง Asset ได้
   // ==================================================
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.receive");
 
   if (denied) {
     return denied;

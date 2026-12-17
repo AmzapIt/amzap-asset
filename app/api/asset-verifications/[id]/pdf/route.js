@@ -33,8 +33,7 @@ function pdfError(error) {
 
 export async function POST(request, { params }) {
   try {
-    const account = await workflowAccount();
-    if (!account.canWrite) throw new AssetWorkflowError('บัญชีนี้ดูข้อมูลได้อย่างเดียว', 403);
+    const account = await workflowAccount("verification.manage");
     const { round, records } = await prepareVerificationPrintBatch(
       (await params).id, await request.json(), account.id);
     const response = pdfResponse(round, await assetVerificationBatchPdf(records, await getItSignerName()));
@@ -46,7 +45,7 @@ export async function POST(request, { params }) {
 
 export async function GET(_request, { params }) {
   try {
-    const account = await workflowAccount();
+    const account = await workflowAccount("verification.view");
     const { round, records } = await getVerificationPrintBatch((await params).id);
     const buffer = await assetVerificationBatchPdf(records, await getItSignerName());
     await logActivity({ category: 'document', action: 'พิมพ์ซ้ำใบตรวจยืนยันทรัพย์สิน (ทั้งรอบ)', ref: roundRef(round), dedupe: true,

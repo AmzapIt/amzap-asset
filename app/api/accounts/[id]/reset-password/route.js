@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { query } from "@/lib/db";
 import { logAction } from "@/lib/log-action";
 import {
@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 // The Admin supplies a temporary password and communicates it outside this
 // system. The API stores only a bcrypt hash and never returns the password.
 export async function POST(request, { params }) {
-  const denied = await requireWrite(request, "Admin");
+  const denied = await requirePermission(request, "account.manage");
   if (denied) return denied;
 
   try {

@@ -1,4 +1,4 @@
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
 import { AssignmentError, returnAssets } from "@/lib/assignments";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 // POST /api/assets/return — รับคืนหลายชิ้นในครั้งเดียว (หน้า /return) สูงสุด 50 ชิ้น
 export async function POST(request) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.return");
   if (denied) return denied;
 
   let body;

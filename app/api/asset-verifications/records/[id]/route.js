@@ -6,13 +6,13 @@ export const runtime = 'nodejs';
 const ACTIONS = { signed: 'บันทึกรับใบตรวจยืนยันที่เซ็นแล้ว', cancelled: 'ยกเลิกใบตรวจยืนยัน' };
 
 export async function GET(_request, { params }) {
-  return assetWorkflowApi(false, async () => ({ record: await getVerificationRecord((await params).id) }));
+  return assetWorkflowApi("verification.view", async () => ({ record: await getVerificationRecord((await params).id) }));
 }
 
 export async function PATCH(request, { params }) {
   const { id } = await params;
   let input;
-  return assetWorkflowApi(true, async (account) => ({
+  return assetWorkflowApi("verification.manage", async (account) => ({
     record: await updateVerificationRecord(id, input = await request.json(), account.id),
   }), async ({ record }) => {
     const owner = (await getVerificationRecord(id).catch(() => null)) || {};

@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 
 export async function PATCH(request, { params }) {
   const { id } = await params;
-  return assetWorkflowApi(true, async (account) => ({
+  return assetWorkflowApi("requisition.manage", async (account) => ({
     requisition: await updateRequisition(id, await request.json(), account.id),
   }), async ({ requisition }) => ({ category: 'document', action: 'แก้ไขใบขอเบิก', ...await requisitionRef(id),
     detail: `ฉบับแก้ไขครั้งที่ ${requisition?.revisionNo ?? '-'}` }));

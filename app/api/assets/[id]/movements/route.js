@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import {
   AssetMovementError,
@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 // Every Owner/Department/Location change is written in one transaction with
 // its history row. Admin and IT Staff are checked again against app_accounts.
 export async function POST(request, { params }) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "asset.edit");
 
   if (denied) {
     return denied;

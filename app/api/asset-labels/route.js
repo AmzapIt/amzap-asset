@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { logAction } from "@/lib/log-action";
 import { getDbPool } from "@/lib/db";
 
@@ -27,7 +27,7 @@ async function labelStatus(client, ids) {
 }
 
 export async function POST(request) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "label.print");
   if (denied) return denied;
 
   let body;
@@ -129,7 +129,7 @@ export async function POST(request) {
 
 // ยกเลิกการบันทึกที่เพิ่งกด (กดผิดเครื่อง) · เฉพาะรายการของบัญชีตัวเอง ภายใน ${UNDO_MINUTES} นาที
 export async function DELETE(request) {
-  const denied = await requireWrite(request);
+  const denied = await requirePermission(request, "label.print");
   if (denied) return denied;
 
   let body;

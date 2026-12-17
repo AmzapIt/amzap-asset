@@ -6,6 +6,6 @@ export const runtime = 'nodejs';
 // Log บันทึกว่าใครเปิดดู Key ของ License ไหน แต่ไม่บันทึกตัว Key
 export async function GET(_request, { params }) {
   const { id } = await params;
-  return inventoryApi(true, async () => ({ productKey: await getLicenseProductKey(id) }),
+  return inventoryApi("license.key", async () => ({ productKey: await getLicenseProductKey(id) }),
     () => ({ category: 'license', action: 'เปิดดู Product Key', licenseId: id }));
 }

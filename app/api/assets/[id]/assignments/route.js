@@ -3,7 +3,7 @@ import {
   AssignmentError,
 } from "@/lib/assignments";
 
-import { requireWrite } from "@/lib/access";
+import { requirePermission } from "@/lib/access";
 import { query } from "@/lib/db";
 import { logAction } from "@/lib/log-action";
 import { auth } from "@/auth";
@@ -18,18 +18,9 @@ export const runtime = "nodejs";
 // - return
 // - change assignee
 //
-// Admin / IT Staff เท่านั้น
+// สิทธิ์: assign → asset.issue · return / ready → asset.return
 // =========================================================
 export async function POST(request, { params }) {
-  // =====================================================
-  // 1. Permission
-  // =====================================================
-  const denied = await requireWrite(request);
-
-  if (denied) {
-    return denied;
-  }
-
   // =====================================================
   // 2. Asset ID
   // =====================================================
@@ -51,6 +42,15 @@ export async function POST(request, { params }) {
         status: 400,
       }
     );
+  }
+
+  // Permission ตามประเภทงาน (action ที่ไม่รู้จักใช้สิทธิ์จ่ายของ แล้วให้ lib ปฏิเสธเอง)
+  const denied = await requirePermission(
+    request,
+    ["return", "ready"].includes(body?.action) ? "asset.return" : "asset.issue",
+  );
+  if (denied) {
+    return denied;
   }
 
   // =====================================================

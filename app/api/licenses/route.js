@@ -3,9 +3,9 @@ import { createLicense, getLicenseInventory } from '@/lib/license-inventory';
 
 export const runtime = 'nodejs';
 export async function GET() {
-  return inventoryApi(false, account => getLicenseInventory(undefined, { includePrivate: account.canWrite }));
+  return inventoryApi("license.view", account => getLicenseInventory(undefined, { includePrivate: account.can("license.key") }));
 }
 export async function POST(request) {
-  return inventoryApi(true, async account => ({ result: await createLicense(await request.json(), account.id) }),
+  return inventoryApi("license.manage", async account => ({ result: await createLicense(await request.json(), account.id) }),
     ({ result }) => ({ category: 'license', action: 'เพิ่ม License', licenseId: result?.id }));
 }
