@@ -7,6 +7,7 @@ import AssetAdditionalFields from "@/app/assets/AssetAdditionalFields";
 import AssetPhotoField from "@/app/assets/AssetPhotoField";
 import AssetSubtypeSelect from "@/app/assets/AssetSubtypeSelect";
 import AssetDetailFields from "@/app/assets/AssetDetailFields";
+import DeleteAssetButton from "@/app/assets/[id]/DeleteAssetButton";
 import { typeLayout } from "@/lib/asset-categories";
 import {
   additionalFromApi,
@@ -79,6 +80,8 @@ export default function EditAssetPage() {
     notes: "",
     ...emptyAdditionalForm,
   });
+
+  const [deleteInfo, setDeleteInfo] = useState(null);
 
   // Documents/Maintenance เป็นประวัติหลายรายการ จึงแสดงของเดิมแบบอ่านอย่างเดียว
   // และใช้ช่องว่างในฟอร์มสำหรับเพิ่มรายการใหม่โดยไม่เขียนทับประวัติ
@@ -175,6 +178,7 @@ export default function EditAssetPage() {
 
         const asset = assetData.asset;
         setOriginalStatus(asset.status || "");
+        setDeleteInfo(assetData.delete_blockers ? { code: asset.asset_code, blockers: assetData.delete_blockers } : null);
 
         // ==================================================
         // เอาข้อมูล Asset จาก Database ใส่ใน Form
@@ -881,6 +885,14 @@ export default function EditAssetPage() {
             </div>
           </div>
         </form>
+
+        {/* ลบ Asset: แยกจากฟอร์มแก้ไข แสดงเฉพาะ Admin */}
+        {deleteInfo && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-100 bg-white p-4 shadow-sm sm:p-6">
+            <p className="text-sm text-slate-600">ลบ Asset นี้ออกจากระบบ (ระบบเก็บสำเนาและประวัติไว้ให้)</p>
+            <DeleteAssetButton assetId={String(id)} assetCode={deleteInfo.code} blockers={deleteInfo.blockers} />
+          </div>
+        )}
       </div>
     </main>
   );

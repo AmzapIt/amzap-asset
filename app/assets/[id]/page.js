@@ -11,6 +11,8 @@ import { query } from "@/lib/db";
 import { formatUserDisplayName } from "@/lib/user-display";
 import { detailEntries, typeLayout } from "@/lib/asset-categories";
 import { isViewableAssetDocumentUrl, orderAssetPhotos } from "@/lib/asset-photo-links";
+import { getAssetDeleteBlockers } from "@/lib/asset-delete";
+import DeleteAssetButton from "./DeleteAssetButton";
 
 // ใช้ Node.js เพราะหน้านี้เชื่อม PostgreSQL ผ่าน pg
 export const runtime = "nodejs";
@@ -383,6 +385,9 @@ export default async function AssetDetailPage({ params }) {
     notFound();
   }
 
+  // ปุ่มลบแสดงเฉพาะ Admin (ถ้ามีคนถืออยู่ แสดงเหตุผลที่ลบไม่ได้แทน)
+  const deleteBlockers = session?.user?.role === "Admin" ? await getAssetDeleteBlockers({ query }, id) : null;
+
   let data;
 
   try {
@@ -595,6 +600,7 @@ export default async function AssetDetailPage({ params }) {
                   Edit Asset
                 </Link>
               )}
+              {deleteBlockers && <DeleteAssetButton assetId={String(asset.id)} assetCode={asset.asset_code} blockers={deleteBlockers} />}
             </div>
           </div>
         </div>

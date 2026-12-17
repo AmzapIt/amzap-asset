@@ -8,6 +8,7 @@ import { parseAssetDisposalReason, recordAssetEdit } from "@/lib/asset-history";
 import { isStockLocation } from "@/lib/stock-locations";
 import { parseSubtypeId, validateAssetSubtype } from "@/lib/asset-subtypes";
 import { AssetWorkflowError } from "@/lib/asset-scan";
+import { AssetDeleteError, deleteAsset, getAssetDeleteBlockers } from "@/lib/asset-delete";
 import { parseAssetDetails } from "@/lib/asset-categories";
 import {
   parseAssetAdditional,
@@ -148,6 +149,8 @@ export async function GET(request, { params }) {
     return Response.json({
       success: true,
       asset,
+      // เฉพาะ Admin: null = ไม่มีสิทธิ์ลบ, [] = ลบได้, อื่น ๆ = เหตุผลที่ลบไม่ได้
+      delete_blockers: (await auth())?.user?.role === "Admin" ? await getAssetDeleteBlockers({ query }, id) : null,
       additional: {
         technical: technicalResult.rows[0] || null,
         security: securityResult.rows[0] || null,
@@ -466,5 +469,49 @@ export async function PATCH(request, { params }) {
         status: 500,
       }
     );
+  }
+}
+
+// ==================================================
+// DELETE /api/assets/[id]
+//
+// ลบ Asset (Admin เท่านั้น) body: { reason, confirmCode }
+// ลบได้ทุกเครื่องที่ไม่มีคนถืออยู่ ก่อนลบเก็บสำเนาไว้ใน deleted_assets
+// ==================================================
+export async function DELETE(request, { params }) {
+  const denied = await requireWrite(request, "Admin");
+  if (denied) return denied;
+
+  const { id } = await params;
+  if (!/^[1-9]\d*$/.test(id)) {
+    return Response.json({ success: false, error: "Invalid asset ID" }, { status: 400 });
+  }
+
+  let body;
+  try { body = await request.json(); } catch { body = {}; }
+
+  try {
+    const session = await auth();
+    const accountId = session?.user?.id ? String(session.user.id) : null;
+    const asset = await deleteAsset(getDbPool(), id, body, accountId);
+    await logAction({
+      category: "asset",
+      action: "ลบ Asset",
+      ref: asset.asset_code,
+      href: "/assets",
+      detail: [asset.asset_name, asset.serial_number && `S/N ${asset.serial_number}`, `เหตุผล: ${asset.reason}`, `สำเนา #${asset.archiveId}`]
+        .filter(Boolean).join(" · "),
+      accountId,
+    });
+    return Response.json({ success: true, deleted: { id: String(asset.id), asset_code: asset.asset_code } });
+  } catch (error) {
+    if (error instanceof AssetDeleteError) {
+      return Response.json(
+        { success: false, error: error.message, blockers: error.blockers },
+        { status: error.status },
+      );
+    }
+    console.error("DELETE /api/assets/[id] error:", error);
+    return Response.json({ success: false, error: "ไม่สามารถลบ Asset ได้" }, { status: 500 });
   }
 }
