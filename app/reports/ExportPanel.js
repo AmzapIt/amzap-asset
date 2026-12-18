@@ -25,6 +25,36 @@ const HANDOVER_FIELDS = [
   ["itNotes", "หมายเหตุผู้ส่งมอบ", 350],
 ];
 
+// ข้อมูลพนักงานชุดเดียวกับหัวข้อ "1. ข้อมูลพนักงาน" ใน PDF ใบรับมอบ ให้เห็นก่อนพิมพ์
+function RecipientDetails({ user, canEdit }) {
+  const missing = [!user.department_name && "แผนก", !user.position && "ตำแหน่ง"].filter(Boolean);
+  const rows = [
+    ["รหัสพนักงาน", user.employee_code],
+    ["แผนก", user.department_name],
+    ["ตำแหน่ง", user.position],
+    ["สถานที่ทำงาน", user.location_name],
+  ];
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+      <p className="font-medium text-slate-800">ข้อมูลที่จะพิมพ์ในใบ: {user.full_name}{user.nickname ? ` (${user.nickname})` : ""}</p>
+      <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex gap-2">
+            <dt className="text-slate-500">{label}:</dt>
+            <dd className={value ? "font-medium text-slate-900" : "text-amber-700"}>{value || "-"}</dd>
+          </div>
+        ))}
+      </dl>
+      {missing.length > 0 && (
+        <p className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-800">
+          ยังไม่ได้ตั้ง{missing.join("และ")}ของพนักงานคนนี้ ใบจะพิมพ์เป็น &quot;-&quot;
+          {canEdit && <> · <a href={`/users/${user.id}/edit`} className="font-medium text-blue-700 underline">แก้ข้อมูลพนักงาน</a></>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 const normalize = (value) => String(value ?? "").toLowerCase().trim();
 
 function matchesAsset(asset, search) {
@@ -43,7 +73,7 @@ function matchesAsset(asset, search) {
   ].some((value) => normalize(value).includes(keyword));
 }
 
-export default function ExportPanel({ accessories, assets, users, view, initialRecipient = "", initialAssetIds = [], defaultDeliveredBy = "" }) {
+export default function ExportPanel({ accessories, assets, users, view, initialRecipient = "", initialAssetIds = [], defaultDeliveredBy = "", canEditEmployee = false }) {
   // รายงานทั่วไปและใบรับมอบต้องมี selection คนละชุด เพื่อไม่ให้ Asset
   // ที่เลือกจากรายงานทั่วไปค้างไปอยู่ในเอกสารของพนักงานอีกคน
   const [reportSelected, setReportSelected] = useState([]);
@@ -56,7 +86,12 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   const [holder, setHolder] = useState("");
   const [location, setLocation] = useState("");
   const [recipient, setRecipient] = useState(initialRecipient);
-  const [form, setForm] = useState({ kind: "พนักงานใหม่", deliveredBy: defaultDeliveredBy });
+  const userById = (id) => users.find((user) => user.id === id);
+  // สถานที่ส่งมอบเติมจากสถานที่ทำงานของผู้รับมอบ (เฉพาะตอนช่องว่าง หรือยังเป็นค่าที่ระบบเติมไว้)
+  const [form, setForm] = useState({
+    kind: "พนักงานใหม่", deliveredBy: defaultDeliveredBy, location: userById(initialRecipient)?.location_name || "",
+  });
+  const recipientInfo = userById(recipient);
   const [busy, setBusy] = useState(false);
   const [issuedNo, setIssuedNo] = useState("");
   const [error, setError] = useState("");
@@ -197,6 +232,9 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
   }
 
   function changeRecipient(value) {
+    const previous = userById(recipient)?.location_name || "";
+    const next = userById(value)?.location_name || "";
+    setForm((current) => (!current.location || current.location === previous ? { ...current, location: next } : current));
     setRecipient(value);
     setHandoverSelected([]);
     setHandoverSearch("");
@@ -473,6 +511,8 @@ export default function ExportPanel({ accessories, assets, users, view, initialR
             </select>
           </label>
         </div>
+
+        {recipientInfo && <RecipientDetails user={recipientInfo} canEdit={canEditEmployee} />}
 
         {recipient && (
           <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4">
