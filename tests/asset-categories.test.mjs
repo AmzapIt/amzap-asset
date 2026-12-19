@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  detailEntries, formatAssetDetails, formTypeLabel, isValidFormType, parseAssetDetails, typeLayout,
+  detailEntries, formatAssetDetails, formatDimensions, formTypeLabel, isValidFormType, parseAssetDetails, parseDimensions, typeLayout,
 } from "../lib/asset-categories.js";
 import { displayedCounts, filterAssets } from "../lib/asset-list-filters.js";
 import { assetChanges } from "../lib/asset-history.js";
@@ -81,4 +81,16 @@ test("asset categories are a Master Data kind with type usage", () => {
   assert.ok(MASTER_KINDS.some(([kind]) => kind === "asset_categories"));
   assert.deepEqual(Object.keys(masterConfig.asset_categories.fields), ["name"]);
   assert.match(MASTER_USAGE.asset_categories[0].sql, /FROM public\.asset_types/);
+});
+
+test("size splits into width × depth × height and formats back to the stored text", () => {
+  assert.deepEqual(parseDimensions(""), { parts: ["", "", ""], unit: "ซม." });
+  assert.deepEqual(parseDimensions("120×60×75 ซม."), { parts: ["120", "60", "75"], unit: "ซม." });
+  assert.deepEqual(parseDimensions("80 X 40 x 1.5 mm"), { parts: ["80", "40", "1.5"], unit: "มม." });
+  assert.deepEqual(parseDimensions("120x60"), { parts: ["120", "60", ""], unit: "ซม." });
+  assert.equal(parseDimensions("ใหญ่"), null);
+  assert.equal(parseDimensions("1×2×3×4"), null);
+  assert.equal(formatDimensions({ parts: ["120", "60", "75"], unit: "ซม." }), "120×60×75 ซม.");
+  assert.equal(formatDimensions({ parts: ["120", "", "75"], unit: "นิ้ว" }), "120×75 นิ้ว");
+  assert.equal(formatDimensions({ parts: ["", "", ""], unit: "ม." }), "");
 });

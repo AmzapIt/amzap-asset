@@ -61,3 +61,20 @@ test("runningNumbers pads sequential codes", () => {
   assert.deepEqual(runningNumbers(8, 3), ["008", "009", "010"]);
   assert.deepEqual(runningNumbers(999, 1), ["999"]);
 });
+
+test("parseReceiveInput gives every piece the main department unless split", () => {
+  const input = parseReceiveInput({ ...base, placement: "in_use", installLocationId: "40", responsibleDepartmentId: "7" });
+  assert.deepEqual(input.responsibleDepartmentIds, ["7", "7", "7"]);
+  assert.deepEqual(parseReceiveInput(base).responsibleDepartmentIds, [null, null, null]);
+});
+
+test("parseReceiveInput accepts per-piece departments for in-use receipts", () => {
+  const inUse = { ...base, placement: "in_use", installLocationId: "40", responsibleDepartmentId: "7" };
+  assert.deepEqual(parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["7", "9", ""] }).responsibleDepartmentIds, ["7", "9", null]);
+  assert.deepEqual(parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["9"] }).responsibleDepartmentIds, ["9", "7", "7"]);
+  // เก็บในคลัง: ไม่มีแผนกดูแล แม้จะส่งมา
+  assert.deepEqual(parseReceiveInput({ ...base, responsibleDepartmentIds: ["9", "9", "9"] }).responsibleDepartmentIds, [null, null, null]);
+  assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: "9" }), /แผนกที่ดูแลรายชิ้น/);
+  assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["9", "9", "9", "9"] }), /มากกว่าจำนวนชิ้น/);
+  assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["9", "x"] }), /แผนกที่ดูแลชิ้นที่ 2/);
+});

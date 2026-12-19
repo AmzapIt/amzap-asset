@@ -22,7 +22,20 @@ const emptyForm = {
   purchaseDate: "", purchasePrice: "", vendorId: "", poNumber: "", invoiceNumber: "",
   warrantyStart: "", warrantyEnd: "", warrantyType: "", costCenter: "",
   placement: "stock", stockLocationId: "", installLocationId: "", responsibleDepartmentId: "",
+  splitDepartments: false, departmentIds: [],
 };
+
+// เลข 3 หลักติดกันย่อเป็นช่วง เช่น [120,121,122,125] → "120–122, 125"
+function numberRanges(numbers) {
+  const ranges = [];
+  for (const number of numbers) {
+    const last = ranges.at(-1);
+    if (last && number === last[1] + 1) last[1] = number;
+    else ranges.push([number, number]);
+  }
+  const pad = (number) => String(number).padStart(3, "0");
+  return ranges.map(([from, to]) => (from === to ? pad(from) : `${pad(from)}–${pad(to)}`)).join(", ");
+}
 
 async function loadJson(url, signal) {
   const response = await fetch(url, { signal });
@@ -144,6 +157,18 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
     ? stocks.find((row) => String(row.id) === form.stockLocationId)
     : places.find((row) => String(row.id) === form.installLocationId);
   const department = lookups?.departments.find((row) => String(row.id) === form.responsibleDepartmentId);
+  const departmentName = (departmentId) => lookups?.departments.find((row) => String(row.id) === departmentId)?.name ?? "ไม่ระบุแผนก";
+  // แยกแผนกรายชิ้นได้เมื่อใช้งานอยู่แล้วและรับมากกว่า 1 ชิ้น · ช่องที่ยังไม่เลือกเอง = แผนกด้านบน
+  const splitDepartments = form.placement === "in_use" && form.splitDepartments && quantityValid && quantity > 1;
+  const departmentIds = splitDepartments
+    ? Array.from({ length: quantity }, (_, index) => form.departmentIds[index] ?? form.responsibleDepartmentId)
+    : null;
+  const departmentSummary = departmentIds && start != null
+    ? [...departmentIds.reduce((groups, departmentId, index) => {
+      groups.set(departmentId, [...(groups.get(departmentId) ?? []), start + index]);
+      return groups;
+    }, new Map())].map(([departmentId, numbers]) => `${departmentName(departmentId)}: ${numberRanges(numbers)} (${numbers.length} ชิ้น)`)
+    : null;
 
   function checkStep(index) {
     if (index === 0) {
@@ -179,7 +204,11 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
       const response = await fetch("/api/assets/receive", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, quantity, serials: layout.serial ? form.serials.slice(0, quantity) : [] }),
+        body: JSON.stringify({
+          ...form, quantity, serials: layout.serial ? form.serials.slice(0, quantity) : [],
+          splitDepartments: undefined, departmentIds: undefined,
+          ...(departmentIds ? { responsibleDepartmentIds: departmentIds } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || "บันทึกไม่สำเร็จ");
@@ -379,12 +408,44 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
                     {places.map((row) => <option key={row.id} value={row.id}>{row.label || row.name}</option>)}
                   </select>
                 </Field>
-                <Field label="แผนกที่ดูแล">
+                <Field label={splitDepartments ? "แผนกที่ดูแล (ค่าเริ่มต้นทุกชิ้น)" : "แผนกที่ดูแล"}>
                   <select name="responsibleDepartmentId" value={form.responsibleDepartmentId} onChange={change} className={inputClass}>
                     <option value="">ไม่ระบุ</option>
                     {lookups.departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
                   </select>
                 </Field>
+                {quantityValid && quantity > 1 && (
+                  <label className="flex items-start gap-2 md:col-span-2">
+                    <input type="checkbox" checked={form.splitDepartments} className="mt-1"
+                      onChange={(event) => set({ splitDepartments: event.target.checked, departmentIds: [] })} />
+                    <span>
+                      <span className="block font-medium">แยกแผนกที่ดูแลรายชิ้น</span>
+                      <span className="block text-sm text-slate-500">ของอยู่ที่เดียวกัน แต่แต่ละชิ้นมีแผนกดูแลต่างกัน</span>
+                    </span>
+                  </label>
+                )}
+                {splitDepartments && (
+                  <div className="md:col-span-2">
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {departmentIds.map((departmentId, index) => (
+                        <div key={index} className="grid items-center gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                          <span className="font-mono text-sm text-slate-700">
+                            {start != null ? buildAssetCodePreview(site?.site_code, type?.prefix, String(start + index).padStart(3, "0")) : `ชิ้นที่ ${index + 1}`}
+                          </span>
+                          <select aria-label={`แผนกที่ดูแลชิ้นที่ ${index + 1}`} value={departmentId} className={inputClass}
+                            onChange={(event) => {
+                              const next = [...form.departmentIds];
+                              next[index] = event.target.value;
+                              set({ departmentIds: next });
+                            }}>
+                            <option value="">ไม่ระบุ</option>
+                            {lookups.departments.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -399,7 +460,8 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
                 ["รหัสที่จะได้", codeRange],
                 ["ไว้ที่", form.placement === "stock"
                   ? `เก็บที่ ${place?.label || place?.name || "-"} (In Stock)`
-                  : `ใช้งานที่ ${place?.label || place?.name || "-"} (ส่วนกลาง${department ? ` · ${department.name}` : ""})`],
+                  : `ใช้งานที่ ${place?.label || place?.name || "-"} (ส่วนกลาง${!departmentSummary && department ? ` · ${department.name}` : ""})`],
+                ...(departmentSummary ? [["แผนกที่ดูแล", departmentSummary.join(" · ")]] : []),
                 ["Serial", layout.serial ? `${form.serials.slice(0, quantity).filter((serial) => serial?.trim()).length} จาก ${quantity} ชิ้น` : "ไม่ใช้"],
                 ["วันที่รับ", form.receivedDate ? form.receivedDate.split("-").reverse().join("/") : "วันนี้"],
               ].map(([label, value]) => (
