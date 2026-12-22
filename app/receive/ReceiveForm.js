@@ -23,7 +23,18 @@ const emptyForm = {
   warrantyStart: "", warrantyEnd: "", warrantyType: "", costCenter: "",
   placement: "stock", stockLocationId: "", installLocationId: "", responsibleDepartmentId: "",
   splitDepartments: false, departmentIds: [],
+  // รายละเอียดเฉพาะรายชิ้น: เก็บเฉพาะช่องที่ต่างจากค่าด้านบน · ช่องที่ไม่ได้แก้จะตามค่าด้านบนเสมอ
+  splitDetails: false, detailOverrides: [],
 };
+
+// เก็บเฉพาะช่องที่ต่างจากค่าด้านบน (ว่าง = ไม่มีค่า)
+function detailDiff(next, base, fields) {
+  const diff = {};
+  for (const key of fields) {
+    if ((next?.[key] ?? "") !== (base?.[key] ?? "")) diff[key] = next?.[key] ?? "";
+  }
+  return diff;
+}
 
 // เลข 3 หลักติดกันย่อเป็นช่วง เช่น [120,121,122,125] → "120–122, 125"
 function numberRanges(numbers) {
@@ -127,7 +138,7 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
     const category = lookups?.categories.find((row) => String(row.id) === String(next?.category_id));
     const defaultStock = category?.default_stock_location_id ?? itStock?.id ?? "";
     set({
-      typeId, subtypeId: "", details: {}, serials: [], startNumber: "",
+      typeId, subtypeId: "", details: {}, detailOverrides: [], serials: [], startNumber: "",
       stockLocationId: defaultStock == null ? "" : String(defaultStock),
       ...(typeLayout(next).isIt ? { placement: "stock" } : {}),
     });
@@ -170,6 +181,29 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
     }, new Map())].map(([departmentId, numbers]) => `${departmentName(departmentId)}: ${numberRanges(numbers)} (${numbers.length} ชิ้น)`)
     : null;
 
+  const pieceCode = (index) => (start != null
+    ? buildAssetCodePreview(site?.site_code, type?.prefix, String(start + index).padStart(3, "0")) : `ชิ้นที่ ${index + 1}`);
+  // แยกรายละเอียดเฉพาะรายชิ้นได้เมื่อประเภทมีช่องเฉพาะและรับมากกว่า 1 ชิ้น
+  const canSplitDetails = !layout.isIt && layout.fields.length > 0 && quantityValid && quantity > 1;
+  const splitDetails = canSplitDetails && form.splitDetails;
+  const pieceDetails = splitDetails
+    ? Array.from({ length: quantity }, (_, index) => ({ ...form.details, ...(form.detailOverrides[index] ?? {}) }))
+    : null;
+  const detailText = (details) => layout.fields.map((key) => details?.[key]?.trim()).filter(Boolean).join(" · ") || "ไม่ระบุ";
+  const detailSummary = pieceDetails && start != null
+    ? [...pieceDetails.reduce((groups, details, index) => {
+      const key = detailText(details);
+      groups.set(key, [...(groups.get(key) ?? []), start + index]);
+      return groups;
+    }, new Map())].map(([text, numbers]) => `${text}: ${numberRanges(numbers)} (${numbers.length} ชิ้น)`)
+    : null;
+
+  function setPieceOverride(index, override) {
+    const next = [...form.detailOverrides];
+    next[index] = override && Object.keys(override).length ? override : undefined;
+    set({ detailOverrides: next });
+  }
+
   function checkStep(index) {
     if (index === 0) {
       if (!form.registrationSiteId) return "กรุณาเลือกบริษัท";
@@ -206,8 +240,9 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form, quantity, serials: layout.serial ? form.serials.slice(0, quantity) : [],
-          splitDepartments: undefined, departmentIds: undefined,
+          splitDepartments: undefined, departmentIds: undefined, splitDetails: undefined, detailOverrides: undefined,
           ...(departmentIds ? { responsibleDepartmentIds: departmentIds } : {}),
+          ...(pieceDetails ? { detailsList: pieceDetails } : {}),
         }),
       });
       const data = await response.json();
@@ -246,7 +281,7 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
           <p className="mt-1 text-slate-600">{result.placement === "in_use" ? `ใช้งานอยู่ที่ ${result.placeLabel} (ส่วนกลาง)` : `เก็บที่ ${result.placeLabel}`}</p>
           {result.photoError && <p role="alert" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{result.photoError}</p>}
           <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap">
-            {canPrintLabels && <Link href={`/labels?assetIds=${ids}`} className="rounded-lg bg-slate-900 px-5 py-3 text-center font-medium text-white hover:bg-blue-900">ไปติดสติ๊กเกอร์</Link>}
+            {canPrintLabels && <Link href={`/labels?assetIds=${ids}&from=receive`} className="rounded-lg bg-slate-900 px-5 py-3 text-center font-medium text-white hover:bg-blue-900">ไปติดสติ๊กเกอร์</Link>}
             {canIssue && result.placement === "stock" && (
               <Link href={`/issue?assetIds=${ids}`} className="rounded-lg bg-blue-700 px-5 py-3 text-center font-medium text-white hover:bg-blue-800">📤 ไปจ่ายของ</Link>
             )}
@@ -320,7 +355,51 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
 
             {!layout.isIt && (
               <AssetDetailFields fields={layout.fields} details={form.details} inputClass={inputClass}
+                hint={splitDetails ? "ค่าตั้งต้นของทุกชิ้น · ชิ้นที่ยังไม่แก้ช่องไหนจะตามค่านี้" : undefined}
                 onChange={(details) => set({ details })} />
+            )}
+
+            {canSplitDetails && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={form.splitDetails} className="mt-1"
+                  onChange={(event) => set({ splitDetails: event.target.checked, detailOverrides: [] })} />
+                <span>
+                  <span className="block font-medium">รายละเอียดต่างกันแต่ละชิ้น</span>
+                  <span className="block text-sm text-slate-500">เช่น เก้าอี้รุ่นเดียวกันแต่คนละสี · แก้เฉพาะชิ้นที่ต่าง</span>
+                </span>
+              </label>
+            )}
+
+            {splitDetails && (
+              <div className="space-y-3">
+                {pieceDetails.map((details, index) => {
+                  const override = form.detailOverrides[index];
+                  const changed = Boolean(override && Object.keys(override).length);
+                  return (
+                    <AssetDetailFields key={index} fields={layout.fields} details={details} inputClass={inputClass}
+                      title={<span className="font-mono text-lg">{pieceCode(index)}</span>}
+                      hint={changed ? "แก้แล้ว ต่างจากค่าตั้งต้น" : null}
+                      labelPrefix={`ชิ้นที่ ${index + 1}`}
+                      className={`rounded-xl border p-4 ${changed ? "border-blue-300 bg-blue-50/40" : "border-slate-200 bg-white"}`}
+                      actions={(
+                        <span className="flex flex-wrap gap-3 text-sm">
+                          {index > 0 && (
+                            <button type="button" className="text-blue-700 underline hover:text-blue-900"
+                              onClick={() => setPieceOverride(index, form.detailOverrides[index - 1] ? { ...form.detailOverrides[index - 1] } : undefined)}>
+                              คัดลอกจากชิ้นก่อนหน้า
+                            </button>
+                          )}
+                          {changed && (
+                            <button type="button" className="text-slate-600 underline hover:text-slate-900" onClick={() => setPieceOverride(index, undefined)}>
+                              ใช้ค่าตั้งต้น
+                            </button>
+                          )}
+                        </span>
+                      )}
+                      onChange={(next) => setPieceOverride(index, detailDiff(next, form.details, layout.fields))} />
+                  );
+                })}
+              </div>
             )}
 
             <Section title="ข้อมูลจัดซื้อและประกัน (ใช้กับทุกชิ้น)">
@@ -462,6 +541,7 @@ export default function ReceivePage({ canPrintLabels = false, canIssue = false }
                   ? `เก็บที่ ${place?.label || place?.name || "-"} (In Stock)`
                   : `ใช้งานที่ ${place?.label || place?.name || "-"} (ส่วนกลาง${!departmentSummary && department ? ` · ${department.name}` : ""})`],
                 ...(departmentSummary ? [["แผนกที่ดูแล", departmentSummary.join(" · ")]] : []),
+                ...(detailSummary ? [["รายละเอียดเฉพาะ", detailSummary.join(" / ")]] : []),
                 ["Serial", layout.serial ? `${form.serials.slice(0, quantity).filter((serial) => serial?.trim()).length} จาก ${quantity} ชิ้น` : "ไม่ใช้"],
                 ["วันที่รับ", form.receivedDate ? form.receivedDate.split("-").reverse().join("/") : "วันนี้"],
               ].map(([label, value]) => (

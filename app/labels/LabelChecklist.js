@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { codeParts, filterLabelAssets, groupLabelAssets, labelDone } from "@/lib/label-checklist";
 
@@ -24,7 +25,7 @@ async function readJson(response) {
 }
 
 // เช็กลิสต์ติดสติ๊กเกอร์: พิมพ์รหัสบนเครื่องพิมพ์ label ทีละป้าย ติดแล้วกดบันทึกทีละเครื่อง
-export default function LabelChecklist({ initialAssets, onlyIds = [] }) {
+export default function LabelChecklist({ initialAssets, onlyIds = [], source = null, backHref = null }) {
   const [assets, setAssets] = useState(initialAssets);
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
@@ -46,6 +47,8 @@ export default function LabelChecklist({ initialAssets, onlyIds = [] }) {
   const visible = filterLabelAssets(assets, filters);
   const groups = groupLabelAssets(visible);
   const todoCount = filterLabelAssets(assets, { ...filters, labelFilter: "todo" }).length;
+  const limitSet = new Set(limitIds);
+  const limitAllDone = limitIds.length > 0 && assets.filter((a) => limitSet.has(a.id)).every(labelDone);
 
   function applyResult(rows) {
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -108,10 +111,18 @@ export default function LabelChecklist({ initialAssets, onlyIds = [] }) {
           <p className="text-sm text-slate-600">ยังไม่ติด <strong className="text-lg text-slate-900">{todoCount}</strong> เครื่อง (ตามตัวกรอง)</p>
         </div>
         {limitIds.length > 0 && (
-          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-            แสดงเฉพาะ {limitIds.length} เครื่องที่เพิ่งมอบจากหน้าเตรียมพนักงาน
-            <button type="button" onClick={() => { setLimitIds([]); setLabelFilter("todo"); }} className="font-semibold underline">ดูทุกเครื่อง</button>
-          </p>
+          <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm ${limitAllDone ? "bg-emerald-50 text-emerald-900" : "bg-blue-50 text-blue-900"}`}>
+            <p className="flex flex-wrap items-center gap-2">
+              {limitAllDone && <strong>✓ ติดครบแล้ว ·</strong>}
+              แสดงเฉพาะ {limitIds.length} {source === "receive" ? "ชิ้นที่เพิ่งรับเข้า" : "เครื่องที่เพิ่งมอบจากหน้าเตรียมพนักงาน"}
+              <button type="button" onClick={() => { setLimitIds([]); setLabelFilter("todo"); }} className="font-semibold underline">ดูทุกเครื่อง</button>
+            </p>
+            {backHref && (
+              <Link href={backHref} className={`min-h-11 rounded-lg px-4 py-2.5 font-semibold ${limitAllDone ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-blue-300 bg-white text-blue-900 hover:bg-blue-100"}`}>
+                ← กลับไปหน้า Asset
+              </Link>
+            )}
+          </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-sm font-medium text-slate-700 sm:col-span-2 lg:col-span-1">ค้นหา

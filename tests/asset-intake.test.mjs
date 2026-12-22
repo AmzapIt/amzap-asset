@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_RECEIVE_QUANTITY, parseReceiveInput, runningNumbers } from "../lib/asset-intake.js";
+import { MAX_RECEIVE_QUANTITY, parseReceiveInput, receiveAssets, runningNumbers } from "../lib/asset-intake.js";
 
 const base = { registrationSiteId: "1", typeId: "20", assetName: " โต๊ะทำงาน ", quantity: 3, startNumber: "005", stockLocationId: "11" };
 const rejects = (patch, pattern) => assert.throws(() => parseReceiveInput({ ...base, ...patch }), pattern);
@@ -77,4 +77,53 @@ test("parseReceiveInput accepts per-piece departments for in-use receipts", () =
   assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: "9" }), /แผนกที่ดูแลรายชิ้น/);
   assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["9", "9", "9", "9"] }), /มากกว่าจำนวนชิ้น/);
   assert.throws(() => parseReceiveInput({ ...inUse, responsibleDepartmentIds: ["9", "x"] }), /แผนกที่ดูแลชิ้นที่ 2/);
+});
+
+test("parseReceiveInput accepts per-piece details, null = main details", () => {
+  assert.equal(parseReceiveInput(base).detailsList, null);
+  assert.deepEqual(parseReceiveInput({ ...base, detailsList: [{ color: "ดำ" }, null] }).detailsList, [{ color: "ดำ" }, null, null]);
+  rejects({ detailsList: { color: "ดำ" } }, /รายละเอียดเฉพาะรายชิ้นไม่ถูกต้อง/);
+  rejects({ detailsList: [{}, {}, {}, {}] }, /มากกว่าจำนวนชิ้น/);
+  rejects({ detailsList: [{}, "ดำ"] }, /รายละเอียดเฉพาะชิ้นที่ 2/);
+  rejects({ detailsList: [{}, ["ดำ"]] }, /รายละเอียดเฉพาะชิ้นที่ 2/);
+});
+
+// client ปลอม: ตอบเฉพาะ query ที่ receiveAssets ใช้ · เก็บ details ที่ INSERT ลง assets
+function fakeClient() {
+  const inserted = [];
+  let nextId = 1;
+  return {
+    inserted,
+    async query(sql, params = []) {
+      if (sql.includes("FROM public.asset_types")) return { rowCount: 1, rows: [{ id: "20", prefix: "FN", form_type: "general" }] };
+      if (sql.includes("FROM public.asset_registration_sites")) return { rowCount: 1, rows: [{ id: "1", site_code: "F1" }] };
+      if (sql.includes("public.location_label")) return { rowCount: 1, rows: [{ id: "11", label: "คลังกลาง" }] };
+      if (sql.includes("SELECT asset_code FROM public.assets")) return { rowCount: 0, rows: [] };
+      if (sql.includes("AS today")) return { rowCount: 1, rows: [{ today: "2026-12-22" }] };
+      if (sql.includes("INSERT INTO public.assets")) {
+        inserted.push(JSON.parse(params[22]));
+        return { rowCount: 1, rows: [{ id: String(nextId), asset_code: params[0] }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+  };
+}
+
+test("receiveAssets saves per-piece details and falls back to the main details", async () => {
+  const client = fakeClient();
+  const input = parseReceiveInput({
+    ...base, details: { color: "ดำ", material: "ผ้า" },
+    detailsList: [null, { color: "เทา", material: "ผ้า" }, { color: " น้ำเงิน ", material: "", powerKw: "5" }],
+  });
+  await receiveAssets(client, input, "1");
+  assert.deepEqual(client.inserted, [
+    { color: "ดำ", material: "ผ้า" },
+    { color: "เทา", material: "ผ้า" },
+    { color: "น้ำเงิน" },
+  ]);
+});
+
+test("receiveAssets names the piece whose details are invalid", async () => {
+  const input = parseReceiveInput({ ...base, detailsList: [null, { color: "x".repeat(201) }] });
+  await assert.rejects(receiveAssets(fakeClient(), input, "1"), /ชิ้นที่ 2: สี ยาวเกิน 200/);
 });

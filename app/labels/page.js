@@ -44,10 +44,13 @@ export default async function LabelsPage({ searchParams }) {
     last_printed_at: printed.get(asset.id)?.last_printed_at ?? null,
   }));
 
-  // มาจากหน้าเตรียมพนักงานใหม่: แสดงเฉพาะเครื่องที่เพิ่งมอบ
+  // มาจากหน้าเตรียมพนักงานใหม่หรือหน้ารับเข้า: แสดงเฉพาะเครื่องที่เพิ่งมอบ/เพิ่งรับ
   const params = await searchParams;
   const requested = typeof params?.assetIds === "string" ? new Set(params.assetIds.split(",")) : new Set();
   const onlyIds = rows.filter((asset) => requested.has(asset.id)).slice(0, 100).map((asset) => asset.id);
+  const fromReceive = params?.from === "receive" && onlyIds.length > 0;
+  // รับ 1 ชิ้นกลับไปหน้ารายละเอียด · หลายชิ้นกลับไปหน้ารายการ Asset
+  const backHref = fromReceive ? (onlyIds.length === 1 ? `/assets/${onlyIds[0]}` : "/assets") : null;
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-5 text-slate-900 sm:px-6 sm:py-8 xl:px-8">
@@ -57,7 +60,7 @@ export default async function LabelsPage({ searchParams }) {
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">ติดสติ๊กเกอร์</h1>
           <p className="mt-2 text-blue-100">พิมพ์รหัสตามรายการด้วยเครื่องพิมพ์ label ติดที่ตัวเครื่อง แล้วกด “ติดแล้ว”</p>
         </header>
-        <LabelChecklist initialAssets={rows} onlyIds={onlyIds} />
+        <LabelChecklist initialAssets={rows} onlyIds={onlyIds} source={fromReceive ? "receive" : null} backHref={backHref} />
       </div>
     </main>
   );
